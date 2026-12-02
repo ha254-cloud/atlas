@@ -224,11 +224,15 @@ After the generated HCode address passes `/health/ready`, add
 record HCode displays. Wait until HCode reports HTTPS active before testing
 authentication from the static frontend.
 
-The synthetic staging deployment was verified on 2026-10-31 at
-`https://api.atlashealth.ke`: PostgreSQL and Redis readiness, HTTPS, login, and
-frontend-origin CORS passed. Manual PostgreSQL and Redis backup artifacts were
-created and reached `Ready`; restore validation remains open. AI and malware
-scanning remain disabled pending a rotated AI key and an external scanner.
+The synthetic staging deployment was re-verified on 2026-12-02 at commit
+`fa44be1` after pinning Kombu 5.7.0 and redis-py 6.4.0 to restore Celery
+startup compatibility. At `https://api.atlashealth.ke`, PostgreSQL and Redis
+readiness, HTTPS, synthetic login, frontend-origin CORS/preflight, and API,
+Celery worker, and Celery beat supervision passed. `/metrics` returns `404`
+because no scrape token is configured. Manual PostgreSQL and Redis backup
+artifacts reached `Ready`; isolated restore validation remains open. AI and
+malware scanning remain disabled pending a rotated AI key and an external
+scanner.
 
 ## Production Checklist
 
