@@ -17,6 +17,15 @@ def test_hcode_worker_defaults_to_one_process_for_developer_memory_limit():
     assert '--concurrency="${CELERY_WORKER_CONCURRENCY:-1}"' in script
 
 
+def test_hcode_celery_redis_transport_dependencies_are_compatible():
+    from kombu.transport.redis import Channel, redis
+
+    channel = object.__new__(Channel)
+    channel.global_keyprefix = ""
+
+    assert channel._get_client() is redis.Redis
+
+
 def test_hcode_connection_urls_and_cors_are_supported():
     values = settings.model_dump()
     values.update(

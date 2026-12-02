@@ -11,7 +11,8 @@ python-jose[cryptography]
 python-multipart
 paramiko>=3.4,<5
 celery==5.4.0
-redis==5.0.7
+kombu[redis]==5.7.0
+redis==6.4.0
 cryptography
 httpx
 openai>=1.40.0
