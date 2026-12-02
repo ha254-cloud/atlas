@@ -100,28 +100,30 @@ def _payload(claim_id: int | None, *, reference: str = "EFT-001") -> PaymentInge
 
 def test_ingestion_uses_effective_tenant_fee_and_is_idempotent(db):
     organization, claim = _organization(db, "ONE")
-    db.add_all([
-        RecoveryFeeSchedule(
-            organization_id=organization.id,
-            fee_percentage=Decimal("10.00"),
-            vat_percentage=Decimal("0.00"),
-            currency="KES",
-            payment_terms_days=30,
-            effective_from=date(2026, 1, 1),
-            effective_to=None,
-            reason="Original contract",
-        ),
-        RecoveryFeeSchedule(
-            organization_id=organization.id,
-            fee_percentage=Decimal("15.00"),
-            vat_percentage=Decimal("5.00"),
-            currency="KES",
-            payment_terms_days=30,
-            effective_from=date(2026, 7, 1),
-            effective_to=None,
-            reason="Amended contract",
-        ),
-    ])
+    db.add_all(
+        [
+            RecoveryFeeSchedule(
+                organization_id=organization.id,
+                fee_percentage=Decimal("10.00"),
+                vat_percentage=Decimal("0.00"),
+                currency="KES",
+                payment_terms_days=30,
+                effective_from=date(2026, 1, 1),
+                effective_to=None,
+                reason="Original contract",
+            ),
+            RecoveryFeeSchedule(
+                organization_id=organization.id,
+                fee_percentage=Decimal("15.00"),
+                vat_percentage=Decimal("5.00"),
+                currency="KES",
+                payment_terms_days=30,
+                effective_from=date(2026, 7, 1),
+                effective_to=None,
+                reason="Amended contract",
+            ),
+        ]
+    )
     db.flush()
 
     first = PaymentService(db, organization.id).ingest(_payload(claim.id))
@@ -165,21 +167,21 @@ def test_unmatched_payment_is_preserved_without_recovery(db):
 
 def test_conflicting_idempotency_replay_is_rejected(db):
     organization, claim = _organization(db, "ONE")
-    db.add(RecoveryFeeSchedule(
-        organization_id=organization.id,
-        fee_percentage=Decimal("15.00"),
-        vat_percentage=Decimal("0.00"),
-        currency="KES",
-        payment_terms_days=30,
-        effective_from=date(2026, 1, 1),
-        reason="Contract",
-    ))
+    db.add(
+        RecoveryFeeSchedule(
+            organization_id=organization.id,
+            fee_percentage=Decimal("15.00"),
+            vat_percentage=Decimal("0.00"),
+            currency="KES",
+            payment_terms_days=30,
+            effective_from=date(2026, 1, 1),
+            reason="Contract",
+        )
+    )
     db.flush()
     service = PaymentService(db, organization.id)
     service.ingest(_payload(claim.id))
-    conflict = _payload(claim.id).model_copy(
-        update={"paid_amount": Decimal("999.00")}
-    )
+    conflict = _payload(claim.id).model_copy(update={"paid_amount": Decimal("999.00")})
 
     with pytest.raises(ValueError, match="immutable fields: paid_amount"):
         service.ingest(conflict)
@@ -204,16 +206,20 @@ def test_missing_fee_contract_blocks_recovery_but_not_unmatched_evidence(db):
 def test_unmatched_payment_candidates_are_ranked_and_tenant_scoped(db):
     organization, own_claim = _organization(db, "ONE")
     _, foreign_claim = _organization(db, "TWO")
-    payment = PaymentService(db, organization.id).ingest(
-        _payload(None).model_copy(
-            update={
-                "raw_payload": {
-                    "claim_number": own_claim.claim_number,
-                    "foreign_claim_number": foreign_claim.claim_number,
+    payment = (
+        PaymentService(db, organization.id)
+        .ingest(
+            _payload(None).model_copy(
+                update={
+                    "raw_payload": {
+                        "claim_number": own_claim.claim_number,
+                        "foreign_claim_number": foreign_claim.claim_number,
+                    }
                 }
-            }
+            )
         )
-    ).payment
+        .payment
+    )
 
     candidates = PaymentService(db, organization.id).candidates(payment.id)
 
@@ -256,9 +262,11 @@ def test_manual_match_records_provenance_and_rejects_currency_mismatch(db):
     assert matched.matching_reason == "Matched to payer remittance claim reference"
     assert db.query(Recovery).filter(Recovery.payment_id == payment.id).one()
 
-    other_payment = PaymentService(db, organization.id).ingest(
-        _payload(None, reference="EFT-USD").model_copy(update={"currency": "USD"})
-    ).payment
+    other_payment = (
+        PaymentService(db, organization.id)
+        .ingest(_payload(None, reference="EFT-USD").model_copy(update={"currency": "USD"}))
+        .payment
+    )
     with pytest.raises(ValueError, match="does not match payment currency"):
         service.match(
             other_payment.id,

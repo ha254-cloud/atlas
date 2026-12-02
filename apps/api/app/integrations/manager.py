@@ -88,6 +88,7 @@ class IntegrationManager:
             raise SyncError(f"Sync failed for integration {integration_id}: {exc}") from exc
         finally:
             from datetime import datetime
+
             row.last_sync_at = datetime.utcnow()
             self.db.commit()
 

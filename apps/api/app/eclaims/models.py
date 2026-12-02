@@ -98,8 +98,6 @@ class SHAExchangeEvent(Base):
     error_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
     correlation_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     reason: Mapped[str] = mapped_column(String(500), nullable=False)
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False
-    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
     exchange = relationship("SHAExchange", back_populates="events")

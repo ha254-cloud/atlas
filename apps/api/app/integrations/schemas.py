@@ -65,9 +65,7 @@ class IntegrationCreate(BaseModel):
             raise ValueError("SFTP secrets must use the encrypted credential fields")
 
         missing = [
-            field
-            for field in ("hostname", "username", "remote_path")
-            if not settings.get(field)
+            field for field in ("hostname", "username", "remote_path") if not settings.get(field)
         ]
         if missing:
             raise ValueError(f"Missing SFTP settings: {', '.join(missing)}")
@@ -112,6 +110,7 @@ class IntegrationCredentialVersionRead(BaseModel):
     correlation_id: str
     created_at: datetime
 
+
 class IntegrationRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -123,6 +122,7 @@ class IntegrationRead(BaseModel):
     claims_imported_count: int
     settings: dict | None
     created_at: datetime
+
 
 class IntegrationHealth(BaseModel):
     connected: bool

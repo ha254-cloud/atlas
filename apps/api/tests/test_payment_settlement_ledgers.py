@@ -119,23 +119,27 @@ def _tenant(db, suffix: str):
 
 
 def _payment(db, organization) -> Payment:
-    return PaymentService(db, organization.id).ingest(
-        PaymentIngest(
-            payer_name="Social Health Authority",
-            payment_reference=f"SHA-BULK-{organization.id}",
-            payment_date=date(2026, 10, 15),
-            expected_amount=Decimal("1000.00"),
-            paid_amount=Decimal("1000.00"),
-            adjustment_amount=Decimal("0.00"),
-            currency="KES",
-            payment_method="eft",
-            status=PaymentStatus.PAID,
-            source=PaymentSource.CSV,
-            raw_payload={"settlement_batch": f"SHA-{organization.id}"},
-        ),
-        actor_id=None,
-        correlation_id=f"payment-{organization.id}",
-    ).payment
+    return (
+        PaymentService(db, organization.id)
+        .ingest(
+            PaymentIngest(
+                payer_name="Social Health Authority",
+                payment_reference=f"SHA-BULK-{organization.id}",
+                payment_date=date(2026, 10, 15),
+                expected_amount=Decimal("1000.00"),
+                paid_amount=Decimal("1000.00"),
+                adjustment_amount=Decimal("0.00"),
+                currency="KES",
+                payment_method="eft",
+                status=PaymentStatus.PAID,
+                source=PaymentSource.CSV,
+                raw_payload={"settlement_batch": f"SHA-{organization.id}"},
+            ),
+            actor_id=None,
+            correlation_id=f"payment-{organization.id}",
+        )
+        .payment
+    )
 
 
 @pytest.fixture()
@@ -269,9 +273,7 @@ def test_sequential_partial_allocations_keep_candidates_and_clear_legacy_pointer
     assert first.unallocated_amount == Decimal("300.00")
     assert seeded["payment"].claim_id == seeded["claims"][0].id
     candidates = service.candidates(seeded["payment"].id)
-    assert [candidate.claim_id for candidate in candidates] == [
-        seeded["claims"][1].id
-    ]
+    assert [candidate.claim_id for candidate in candidates] == [seeded["claims"][1].id]
     assert "exact_outstanding_amount" in candidates[0].reasons
 
     service.allocate(
@@ -291,10 +293,7 @@ def test_sequential_partial_allocations_keep_candidates_and_clear_legacy_pointer
     assert service.candidates(seeded["payment"].id) == []
     ledger = client.get("/api/v1/payments")
     assert ledger.status_code == 200
-    assert {
-        (row["payment_id"], row["claim_id"])
-        for row in ledger.json()["payments"]
-    } == {
+    assert {(row["payment_id"], row["claim_id"]) for row in ledger.json()["payments"]} == {
         (seeded["payment"].id, seeded["claims"][0].id),
         (seeded["payment"].id, seeded["claims"][1].id),
     }
@@ -344,10 +343,7 @@ def test_settlement_evidence_api_is_idempotent_audited_and_evented(
     assert conflict.status_code == 409
     audit = (
         db.query(AuditLog)
-        .filter(
-            AuditLog.action
-            == AuditAction.PAYMENT_SETTLEMENT_EVIDENCE_RECORDED.value
-        )
+        .filter(AuditLog.action == AuditAction.PAYMENT_SETTLEMENT_EVIDENCE_RECORDED.value)
         .one()
     )
     assert audit.organization_id == seeded["organization"].id
@@ -533,9 +529,7 @@ def test_invoiced_refund_issues_idempotent_credit_note(db, seeded):
 def test_settlement_allocation_apis_reject_cross_tenant_ids(client, seeded):
     foreign_payment_id = seeded["other_payment"].id
 
-    evidence = client.get(
-        f"/api/v1/payments/records/{foreign_payment_id}/settlement-evidence"
-    )
+    evidence = client.get(f"/api/v1/payments/records/{foreign_payment_id}/settlement-evidence")
     allocations = client.post(
         f"/api/v1/payments/records/{foreign_payment_id}/allocations",
         json={
@@ -673,11 +667,13 @@ def test_allocation_and_adjustment_apis_emit_audit_events_and_credit_note(
         AuditAction.PAYMENT_ALLOCATION_ADJUSTED.value,
         AuditAction.INVOICE_CREDIT_NOTE_ISSUED.value,
     }
-    assert audits[AuditAction.PAYMENT_ALLOCATED.value].correlation_id == (
-        allocated.headers["x-request-id"]
+    assert (
+        audits[AuditAction.PAYMENT_ALLOCATED.value].correlation_id
+        == (allocated.headers["x-request-id"])
     )
-    assert audits[AuditAction.PAYMENT_ALLOCATION_ADJUSTED.value].correlation_id == (
-        adjusted.headers["x-request-id"]
+    assert (
+        audits[AuditAction.PAYMENT_ALLOCATION_ADJUSTED.value].correlation_id
+        == (adjusted.headers["x-request-id"])
     )
     assert [event[0] for event in published] == [
         EventType.PAYMENT_ALLOCATED,
@@ -690,12 +686,8 @@ def test_allocation_and_adjustment_apis_emit_audit_events_and_credit_note(
 def test_viewer_cannot_manage_settlement_ledgers(client, seeded):
     app.dependency_overrides[get_current_user] = lambda: seeded["viewer"]
 
-    evidence = client.get(
-        f"/api/v1/payments/records/{seeded['payment'].id}/settlement-evidence"
-    )
-    allocations = client.get(
-        f"/api/v1/payments/records/{seeded['payment'].id}/allocations"
-    )
+    evidence = client.get(f"/api/v1/payments/records/{seeded['payment'].id}/settlement-evidence")
+    allocations = client.get(f"/api/v1/payments/records/{seeded['payment'].id}/allocations")
     credit_notes = client.get("/api/v1/invoices/credit-notes")
 
     assert evidence.status_code == 403

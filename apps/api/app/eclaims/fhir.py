@@ -42,9 +42,7 @@ class SHABundleBuilder:
         self.base_url = str(integration_settings["base_url"]).rstrip("/")
         self.provider_number = str(integration_settings["provider_number"])
         self.facility_name = str(integration_settings["facility_name"])
-        self.insurer_identifier = str(
-            integration_settings.get("insurer_identifier", "SHA-KE-001")
-        )
+        self.insurer_identifier = str(integration_settings.get("insurer_identifier", "SHA-KE-001"))
 
     def build(
         self,
@@ -70,9 +68,7 @@ class SHABundleBuilder:
         insurer = self._insurer(insurer_id)
         practitioner = self._practitioner(payload, practitioner_id)
         coverage = self._coverage(payload, coverage_id, patient_id, insurer_id)
-        encounter = self._encounter(
-            payload, encounter_id, patient_id, provider_id
-        )
+        encounter = self._encounter(payload, encounter_id, patient_id, provider_id)
         conditions = self._conditions(
             claim, payload, patient_id, encounter_id, practitioner_id, suffix
         )
@@ -123,14 +119,10 @@ class SHABundleBuilder:
     ) -> dict[str, Any]:
         patient = claim.patient
         identifier_slug = (
-            "sha-number"
-            if payload.patient_identifier_type == "SHA-NUMBER"
-            else "national-id"
+            "sha-number" if payload.patient_identifier_type == "SHA-NUMBER" else "national-id"
         )
         identifier_display = (
-            "SHA Number"
-            if payload.patient_identifier_type == "SHA-NUMBER"
-            else "National ID"
+            "SHA Number" if payload.patient_identifier_type == "SHA-NUMBER" else "National ID"
         )
         return {
             "resourceType": "Patient",
@@ -190,9 +182,7 @@ class SHABundleBuilder:
         resource_id: str,
     ) -> dict[str, Any]:
         identifier_display = (
-            "SHA Number"
-            if payload.practitioner.identifier_type == "SHA-NUMBER"
-            else "National ID"
+            "SHA Number" if payload.practitioner.identifier_type == "SHA-NUMBER" else "National ID"
         )
         return {
             "resourceType": "Practitioner",
@@ -306,21 +296,15 @@ class SHABundleBuilder:
             "meta": {"profile": [f"{PROFILE_BASE}/ke-eclaims-coverage"]},
             "extension": [
                 {
-                    "url": (
-                        f"{PROFILE_BASE}/"
-                        "eclaims-annual-limit-category-extension"
-                    ),
+                    "url": (f"{PROFILE_BASE}/eclaims-annual-limit-category-extension"),
                     "valueCodeableConcept": {
                         "coding": [
                             {
                                 "system": (
-                                    "http://terminology.hl7.org/CodeSystem/"
-                                    "service-category"
+                                    "http://terminology.hl7.org/CodeSystem/service-category"
                                 ),
                                 "code": payload.coverage.annual_limit_category_code,
-                                "display": (
-                                    payload.coverage.annual_limit_category_display
-                                ),
+                                "display": (payload.coverage.annual_limit_category_display),
                             }
                         ]
                     },
@@ -449,8 +433,7 @@ class SHABundleBuilder:
                         "coding": [
                             {
                                 "system": (
-                                    "http://terminology.hl7.org/CodeSystem/"
-                                    "condition-clinical"
+                                    "http://terminology.hl7.org/CodeSystem/condition-clinical"
                                 ),
                                 "code": "active",
                                 "display": "Active",
@@ -461,8 +444,7 @@ class SHABundleBuilder:
                         "coding": [
                             {
                                 "system": (
-                                    "http://terminology.hl7.org/CodeSystem/"
-                                    "condition-ver-status"
+                                    "http://terminology.hl7.org/CodeSystem/condition-ver-status"
                                 ),
                                 "code": "confirmed",
                                 "display": "Confirmed",
@@ -492,9 +474,7 @@ class SHABundleBuilder:
                     "subject": {"reference": f"Patient/{patient_id}"},
                     "encounter": {"reference": f"Encounter/{encounter_id}"},
                     "onsetDateTime": claim.service_date.isoformat(),
-                    "recorder": {
-                        "reference": f"Practitioner/{practitioner_id}"
-                    },
+                    "recorder": {"reference": f"Practitioner/{practitioner_id}"},
                 }
             )
         return conditions
@@ -584,9 +564,7 @@ class SHABundleBuilder:
                             "url": "invoiceAmount",
                             "valueMoney": {
                                 "value": float(
-                                    Decimal(claim.billed_amount).quantize(
-                                        Decimal("0.01")
-                                    )
+                                    Decimal(claim.billed_amount).quantize(Decimal("0.01"))
                                 ),
                                 "currency": claim.currency,
                             },
@@ -673,22 +651,16 @@ class SHABundleBuilder:
     @staticmethod
     def _validate_mappings(claim: Claim, payload: SHAClaimSubmit) -> None:
         expected_diagnoses = {diagnosis.id for diagnosis in claim.diagnoses}
-        mapped_diagnoses = {
-            mapping.claim_diagnosis_id for mapping in payload.diagnoses
-        }
+        mapped_diagnoses = {mapping.claim_diagnosis_id for mapping in payload.diagnoses}
         if mapped_diagnoses != expected_diagnoses:
-            raise ValueError(
-                "SHA diagnosis mappings must cover every claim diagnosis exactly once"
-            )
+            raise ValueError("SHA diagnosis mappings must cover every claim diagnosis exactly once")
         if len(mapped_diagnoses) != len(payload.diagnoses):
             raise ValueError("SHA diagnosis mappings contain duplicate claim_diagnosis_id values")
 
         expected_lines = {line.id for line in claim.claim_lines}
         mapped_lines = {mapping.claim_line_id for mapping in payload.line_items}
         if mapped_lines != expected_lines:
-            raise ValueError(
-                "SHA line mappings must cover every claim line exactly once"
-            )
+            raise ValueError("SHA line mappings must cover every claim line exactly once")
         if len(mapped_lines) != len(payload.line_items):
             raise ValueError("SHA line mappings contain duplicate claim_line_id values")
         if claim.currency != "KES":

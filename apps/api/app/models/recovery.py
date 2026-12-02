@@ -22,15 +22,11 @@ class Recovery(Base, TimestampMixin):
     organization_id: Mapped[int] = mapped_column(
         ForeignKey("organizations.id"), nullable=False, index=True
     )
-    claim_id: Mapped[int] = mapped_column(
-        ForeignKey("claims.id"), nullable=False, index=True
-    )
+    claim_id: Mapped[int] = mapped_column(ForeignKey("claims.id"), nullable=False, index=True)
     submission_id: Mapped[int | None] = mapped_column(
         ForeignKey("appeal_submissions.id"), nullable=True, index=True
     )
-    payment_id: Mapped[int] = mapped_column(
-        ForeignKey("payments.id"), nullable=False, index=True
-    )
+    payment_id: Mapped[int] = mapped_column(ForeignKey("payments.id"), nullable=False, index=True)
     paid_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     expected_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     recovered_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
@@ -39,12 +35,8 @@ class Recovery(Base, TimestampMixin):
     atlas_fee_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     payment_date: Mapped[date] = mapped_column(Date, nullable=False, index=True)
     verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False, index=True)
-    verified_by: Mapped[int | None] = mapped_column(
-        ForeignKey("users.id"), nullable=True
-    )
-    verified_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    verified_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     verification_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
     claim = relationship("Claim")

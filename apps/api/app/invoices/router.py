@@ -98,11 +98,7 @@ def reconcile_invoice(
         db.refresh(run)
     except ValueError as exc:
         db.rollback()
-        code = (
-            status.HTTP_404_NOT_FOUND
-            if "not found" in str(exc)
-            else status.HTTP_400_BAD_REQUEST
-        )
+        code = status.HTTP_404_NOT_FOUND if "not found" in str(exc) else status.HTTP_400_BAD_REQUEST
         raise HTTPException(status_code=code, detail=str(exc)) from exc
     EventPublisher().publish(
         EventType.INVOICE_RECONCILED,

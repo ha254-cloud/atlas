@@ -22,10 +22,14 @@ class PaymentRepository:
         self.organization_id = organization_id
 
     def get(self, payment_id: int) -> Payment | None:
-        return self.db.query(Payment).filter(
-            Payment.id == payment_id,
-            Payment.organization_id == self.organization_id,
-        ).first()
+        return (
+            self.db.query(Payment)
+            .filter(
+                Payment.id == payment_id,
+                Payment.organization_id == self.organization_id,
+            )
+            .first()
+        )
 
     def get_for_update(self, payment_id: int) -> Payment | None:
         return (
@@ -43,16 +47,23 @@ class PaymentRepository:
         source: PaymentSource,
         payment_reference: str,
     ) -> Payment | None:
-        return self.db.query(Payment).filter(
-            Payment.organization_id == self.organization_id,
-            Payment.source == source,
-            Payment.payment_reference == payment_reference,
-        ).first()
+        return (
+            self.db.query(Payment)
+            .filter(
+                Payment.organization_id == self.organization_id,
+                Payment.source == source,
+                Payment.payment_reference == payment_reference,
+            )
+            .first()
+        )
 
     def list(self) -> list[Payment]:
-        return self.db.query(Payment).filter(
-            Payment.organization_id == self.organization_id
-        ).order_by(Payment.payment_date.desc(), Payment.id.desc()).all()
+        return (
+            self.db.query(Payment)
+            .filter(Payment.organization_id == self.organization_id)
+            .order_by(Payment.payment_date.desc(), Payment.id.desc())
+            .all()
+        )
 
     def settlement_evidence_for_payment(
         self,
@@ -125,11 +136,7 @@ class PaymentRepository:
             return
         self.db.execute(
             text("SELECT pg_advisory_xact_lock(hashtextextended(:lock_key, 0))"),
-            {
-                "lock_key": (
-                    f"payment-ledger:{self.organization_id}:{idempotency_key}"
-                )
-            },
+            {"lock_key": (f"payment-ledger:{self.organization_id}:{idempotency_key}")},
         )
 
     def allocation_by_key(self, idempotency_key: str) -> PaymentAllocation | None:
@@ -182,11 +189,7 @@ class PaymentRepository:
         )
 
     def net_allocated_for_claim(self, payment_id: int, claim_id: int) -> Decimal:
-        rows = [
-            row
-            for row in self.allocations_for_payment(payment_id)
-            if row.claim_id == claim_id
-        ]
+        rows = [row for row in self.allocations_for_payment(payment_id) if row.claim_id == claim_id]
         return sum(
             (
                 row.amount

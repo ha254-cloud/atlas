@@ -225,12 +225,9 @@ class AcceptedSHAConnector(EClaimsConnector):
             "extension": [
                 {
                     "url": (
-                        "https://fhir.dha.go.ke/claims/StructureDefinition/"
-                        "eclaim-state-extension"
+                        "https://fhir.dha.go.ke/claims/StructureDefinition/eclaim-state-extension"
                     ),
-                    "valueCodeableConcept": {
-                        "coding": [{"code": "under-review"}]
-                    },
+                    "valueCodeableConcept": {"coding": [{"code": "under-review"}]},
                 }
             ],
             "outcome": "queued",
@@ -256,8 +253,7 @@ class AcceptedSHAConnector(EClaimsConnector):
             "extension": [
                 {
                     "url": (
-                        "https://fhir.dha.go.ke/claims/StructureDefinition/"
-                        "eclaim-state-extension"
+                        "https://fhir.dha.go.ke/claims/StructureDefinition/eclaim-state-extension"
                     ),
                     "valueCodeableConcept": {"coding": [{"code": "approved"}]},
                 }
@@ -308,12 +304,8 @@ def test_bundle_builder_uses_official_profiles_and_minimizes_patient_data(
     assert resources["Patient"]["identifier"][0]["value"] == "SHA-2026-001234"
     assert resources["Patient"]["telecom"][0]["value"] == "+254712345678"
     assert "MRN-001" not in str(bundle)
-    assert resources["Claim"]["extension"][0]["extension"][0]["valueString"] == (
-        "INV-2026-001234"
-    )
-    assert resources["Claim"]["item"][0]["productOrService"]["coding"][0][
-        "code"
-    ] == "SHA-19"
+    assert resources["Claim"]["extension"][0]["extension"][0]["valueString"] == ("INV-2026-001234")
+    assert resources["Claim"]["item"][0]["productOrService"]["coding"][0]["code"] == "SHA-19"
     practitioner = next(
         entry["resource"]
         for entry in bundle["entry"]
@@ -415,9 +407,7 @@ def test_sha_api_is_tenant_scoped_idempotent_and_audited(
         yield db_session
 
     app.dependency_overrides[get_db] = override_db
-    app.dependency_overrides[get_current_organization] = lambda: seeded[
-        "organization"
-    ].id
+    app.dependency_overrides[get_current_organization] = lambda: seeded["organization"].id
     app.dependency_overrides[get_current_user] = lambda: seeded["user"]
     client = TestClient(app)
     try:
@@ -443,9 +433,7 @@ def test_sha_api_is_tenant_scoped_idempotent_and_audited(
         assert db_session.query(SHAExchange).count() == 1
         assert db_session.query(SHAExchangeEvent).count() == 2
         assert (
-            db_session.query(AuditLog)
-            .filter(AuditLog.action == "sha_eclaim.submitted")
-            .count()
+            db_session.query(AuditLog).filter(AuditLog.action == "sha_eclaim.submitted").count()
             == 1
         )
         assert (
@@ -455,12 +443,8 @@ def test_sha_api_is_tenant_scoped_idempotent_and_audited(
             == 1
         )
 
-        app.dependency_overrides[get_current_organization] = lambda: seeded[
-            "other_organization"
-        ].id
-        cross_tenant = client.get(
-            f"/api/v1/eclaims/exchanges/{response.json()['id']}"
-        )
+        app.dependency_overrides[get_current_organization] = lambda: seeded["other_organization"].id
+        cross_tenant = client.get(f"/api/v1/eclaims/exchanges/{response.json()['id']}")
         assert cross_tenant.status_code == 404
     finally:
         app.dependency_overrides.clear()

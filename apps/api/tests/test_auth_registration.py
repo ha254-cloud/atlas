@@ -329,10 +329,7 @@ def test_registration_rolls_back_when_verification_email_fails(
 
     assert response.status_code == 503
     assert (
-        db_session.query(User)
-        .filter(User.email == "delivery-failure@hospital.com")
-        .first()
-        is None
+        db_session.query(User).filter(User.email == "delivery-failure@hospital.com").first() is None
     )
 
 

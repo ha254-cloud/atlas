@@ -28,11 +28,7 @@ class SHAExchangeRepository:
         )
 
     def organization(self) -> Organization:
-        return (
-            self.db.query(Organization)
-            .filter(Organization.id == self.organization_id)
-            .one()
-        )
+        return self.db.query(Organization).filter(Organization.id == self.organization_id).one()
 
     def integration(self, integration_id: int) -> Integration | None:
         return (

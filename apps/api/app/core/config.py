@@ -137,7 +137,7 @@ class Settings(BaseSettings):
             raise ValueError("Set REDIS_URL or REDIS_HOST")
         if self.EMAIL_DELIVERY_PROVIDER == "postmark" and not self.POSTMARK_SERVER_TOKEN:
             raise ValueError(
-                "POSTMARK_SERVER_TOKEN is required when " "EMAIL_DELIVERY_PROVIDER=postmark"
+                "POSTMARK_SERVER_TOKEN is required when EMAIL_DELIVERY_PROVIDER=postmark"
             )
         if self.DOCUMENT_STORAGE_BACKEND == "s3" and not self.DOCUMENT_S3_BUCKET:
             raise ValueError("DOCUMENT_S3_BUCKET is required when DOCUMENT_STORAGE_BACKEND=s3")

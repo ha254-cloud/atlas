@@ -15,6 +15,7 @@ SECTIONS = [
     "signature",
 ]
 
+
 class SectionedAppealGenerator:
     async def generate(
         self, claim, denial=None, analysis=None, organization=None, extra_context=None

@@ -16,9 +16,7 @@ from app.integrations.exceptions import AuthenticationError, IntegrationError, S
 from app.integrations.models import CanonicalClaim, CanonicalPatient, CanonicalPayment
 
 FHIR_JSON = "application/fhir+json"
-DEFAULT_SCOPES = (
-    "system/Claim.write system/ClaimResponse.read system/Coverage.read"
-)
+DEFAULT_SCOPES = "system/Claim.write system/ClaimResponse.read system/Coverage.read"
 
 
 class SHAConnectorError(IntegrationError):
@@ -124,9 +122,7 @@ class SHAConnector(BaseConnector, EClaimsConnector):
         if expires_seconds <= 0:
             raise AuthenticationError("SHA OAuth token response included invalid expires_in")
         self._access_token = token
-        self._token_expires_at = datetime.now(UTC) + timedelta(
-            seconds=min(expires_seconds, 3600)
-        )
+        self._token_expires_at = datetime.now(UTC) + timedelta(seconds=min(expires_seconds, 3600))
 
     async def submit_claim_bundle(
         self,
@@ -209,9 +205,7 @@ class SHAConnector(BaseConnector, EClaimsConnector):
                     json=payload,
                 )
         except httpx.HTTPError as exc:
-            raise SHAConnectorError(
-                f"SHA FHIR request failed: {type(exc).__name__}"
-            ) from exc
+            raise SHAConnectorError(f"SHA FHIR request failed: {type(exc).__name__}") from exc
 
         body = response.content
         body_hash = sha256(body).hexdigest()
@@ -281,9 +275,7 @@ class SHAConnector(BaseConnector, EClaimsConnector):
                     "severity": issue.get("severity"),
                     "code": issue.get("code"),
                     "details": details.get("text"),
-                    "diagnostics": diagnostics[:500]
-                    if isinstance(diagnostics, str)
-                    else None,
+                    "diagnostics": diagnostics[:500] if isinstance(diagnostics, str) else None,
                     "expression": list(issue.get("expression") or []),
                 }
             )

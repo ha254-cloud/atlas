@@ -13,22 +13,36 @@ class InvoiceRepository:
         self.organization_id = organization_id
 
     def get(self, invoice_id: int) -> Invoice | None:
-        return self.db.query(Invoice).options(joinedload(Invoice.lines)).filter(
-            Invoice.id == invoice_id,
-            Invoice.organization_id == self.organization_id,
-        ).first()
+        return (
+            self.db.query(Invoice)
+            .options(joinedload(Invoice.lines))
+            .filter(
+                Invoice.id == invoice_id,
+                Invoice.organization_id == self.organization_id,
+            )
+            .first()
+        )
 
     def for_period(self, period_start: date, period_end: date) -> Invoice | None:
-        return self.db.query(Invoice).options(joinedload(Invoice.lines)).filter(
-            Invoice.organization_id == self.organization_id,
-            Invoice.period_start == period_start,
-            Invoice.period_end == period_end,
-        ).first()
+        return (
+            self.db.query(Invoice)
+            .options(joinedload(Invoice.lines))
+            .filter(
+                Invoice.organization_id == self.organization_id,
+                Invoice.period_start == period_start,
+                Invoice.period_end == period_end,
+            )
+            .first()
+        )
 
     def list(self) -> list[Invoice]:
-        return self.db.query(Invoice).options(joinedload(Invoice.lines)).filter(
-            Invoice.organization_id == self.organization_id
-        ).order_by(Invoice.period_start.desc()).all()
+        return (
+            self.db.query(Invoice)
+            .options(joinedload(Invoice.lines))
+            .filter(Invoice.organization_id == self.organization_id)
+            .order_by(Invoice.period_start.desc())
+            .all()
+        )
 
     def list_credit_notes(self) -> list[InvoiceCreditNote]:
         return (
@@ -55,25 +69,39 @@ class InvoiceRepository:
         self,
         resolution_id: int,
     ) -> InvoiceCreditNote | None:
-        return self.db.query(InvoiceCreditNote).filter(
-            InvoiceCreditNote.organization_id == self.organization_id,
-            InvoiceCreditNote.attribution_resolution_id == resolution_id,
-        ).first()
+        return (
+            self.db.query(InvoiceCreditNote)
+            .filter(
+                InvoiceCreditNote.organization_id == self.organization_id,
+                InvoiceCreditNote.attribution_resolution_id == resolution_id,
+            )
+            .first()
+        )
 
     def credit_notes_for_invoice(self, invoice_id: int) -> list[InvoiceCreditNote]:
-        return self.db.query(InvoiceCreditNote).filter(
-            InvoiceCreditNote.organization_id == self.organization_id,
-            InvoiceCreditNote.invoice_id == invoice_id,
-        ).order_by(InvoiceCreditNote.id).all()
+        return (
+            self.db.query(InvoiceCreditNote)
+            .filter(
+                InvoiceCreditNote.organization_id == self.organization_id,
+                InvoiceCreditNote.invoice_id == invoice_id,
+            )
+            .order_by(InvoiceCreditNote.id)
+            .all()
+        )
 
     def reconciliation_runs(
         self,
         invoice_id: int,
     ) -> list[InvoiceReconciliationRun]:
-        return self.db.query(InvoiceReconciliationRun).filter(
-            InvoiceReconciliationRun.organization_id == self.organization_id,
-            InvoiceReconciliationRun.invoice_id == invoice_id,
-        ).order_by(
-            InvoiceReconciliationRun.created_at.desc(),
-            InvoiceReconciliationRun.id.desc(),
-        ).all()
+        return (
+            self.db.query(InvoiceReconciliationRun)
+            .filter(
+                InvoiceReconciliationRun.organization_id == self.organization_id,
+                InvoiceReconciliationRun.invoice_id == invoice_id,
+            )
+            .order_by(
+                InvoiceReconciliationRun.created_at.desc(),
+                InvoiceReconciliationRun.id.desc(),
+            )
+            .all()
+        )

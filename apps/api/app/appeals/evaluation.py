@@ -168,9 +168,7 @@ def evaluate_appeal_manifest(
     }
     expected = asdict(thresholds)
     passed = all(
-        value <= expected[name]
-        if name == "unsupported_citation_rate"
-        else value >= expected[name]
+        value <= expected[name] if name == "unsupported_citation_rate" else value >= expected[name]
         for name, value in metrics.items()
     )
     return AppealEvaluationResult(

@@ -109,28 +109,36 @@ def _tenant(db, suffix: str):
         )
     )
     db.flush()
-    payment = PaymentService(db, organization.id).ingest(
-        PaymentIngest(
-            claim_id=claim.id,
-            payer_name="Social Health Authority",
-            payment_reference=f"SHA-ATTR-{suffix}-PAYMENT",
-            payment_date=date(2026, 10, 15),
-            expected_amount=Decimal("700.00"),
-            paid_amount=Decimal("700.00"),
-            adjustment_amount=Decimal("0.00"),
-            currency="KES",
-            payment_method="eft",
-            status=PaymentStatus.PAID,
-            source=PaymentSource.CSV,
-            raw_payload={"settlement": f"SHA-{suffix}"},
-        ),
-        actor_id=users[0].id,
-        correlation_id=f"payment-attribution-{suffix}",
-    ).payment
-    recovery = db.query(Recovery).filter(
-        Recovery.payment_id == payment.id,
-        Recovery.claim_id == claim.id,
-    ).one()
+    payment = (
+        PaymentService(db, organization.id)
+        .ingest(
+            PaymentIngest(
+                claim_id=claim.id,
+                payer_name="Social Health Authority",
+                payment_reference=f"SHA-ATTR-{suffix}-PAYMENT",
+                payment_date=date(2026, 10, 15),
+                expected_amount=Decimal("700.00"),
+                paid_amount=Decimal("700.00"),
+                adjustment_amount=Decimal("0.00"),
+                currency="KES",
+                payment_method="eft",
+                status=PaymentStatus.PAID,
+                source=PaymentSource.CSV,
+                raw_payload={"settlement": f"SHA-{suffix}"},
+            ),
+            actor_id=users[0].id,
+            correlation_id=f"payment-attribution-{suffix}",
+        )
+        .payment
+    )
+    recovery = (
+        db.query(Recovery)
+        .filter(
+            Recovery.payment_id == payment.id,
+            Recovery.claim_id == claim.id,
+        )
+        .one()
+    )
     return organization, users, claim, recovery
 
 
@@ -161,9 +169,7 @@ def client(db, seeded):
         yield db
 
     app.dependency_overrides[get_db] = _get_db
-    app.dependency_overrides[get_current_organization] = (
-        lambda: seeded["organization"].id
-    )
+    app.dependency_overrides[get_current_organization] = lambda: seeded["organization"].id
     app.dependency_overrides[get_current_user] = lambda: active_user["value"]
     yield TestClient(app), active_user
     app.dependency_overrides.clear()
@@ -317,9 +323,7 @@ def test_attribution_dispute_credit_and_reconciliation_are_auditable(
 
 def test_attribution_records_are_immutable_and_tenant_scoped(client, db, seeded):
     test_client, _active_user = client
-    foreign = test_client.get(
-        f"/api/v1/recoveries/{seeded['foreign_recovery'].id}"
-    )
+    foreign = test_client.get(f"/api/v1/recoveries/{seeded['foreign_recovery'].id}")
     assert foreign.status_code == 404
 
     intervention = RecoveryIntervention(

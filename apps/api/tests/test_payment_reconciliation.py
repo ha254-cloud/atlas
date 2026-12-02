@@ -226,9 +226,7 @@ def test_candidates_and_match_are_tenant_scoped_and_audited(
 def test_cross_tenant_payment_is_not_disclosed(client, seeded):
     foreign_payment = seeded["foreign_payment"]
 
-    candidates = client.get(
-        f"/api/v1/payments/records/{foreign_payment.id}/candidates"
-    )
+    candidates = client.get(f"/api/v1/payments/records/{foreign_payment.id}/candidates")
     match = client.post(
         f"/api/v1/payments/records/{foreign_payment.id}/match",
         json={
@@ -244,9 +242,7 @@ def test_cross_tenant_payment_is_not_disclosed(client, seeded):
 def test_viewer_cannot_reconcile_payments(client, seeded):
     app.dependency_overrides[get_current_user] = lambda: seeded["viewer"]
 
-    candidates = client.get(
-        f"/api/v1/payments/records/{seeded['payment'].id}/candidates"
-    )
+    candidates = client.get(f"/api/v1/payments/records/{seeded['payment'].id}/candidates")
     match = client.post(
         f"/api/v1/payments/records/{seeded['payment'].id}/match",
         json={

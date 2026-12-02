@@ -112,9 +112,7 @@ class PaymentService:
             matched_at=datetime.utcnow() if claim else None,
             matched_by_id=actor_id if claim else None,
             matching_method="source_claim_id" if claim else None,
-            matching_reason=(
-                "Claim supplied with payment evidence" if claim else None
-            ),
+            matching_reason=("Claim supplied with payment evidence" if claim else None),
             correlation_id=correlation_id or str(uuid4()),
         )
         self.db.add(payment)
@@ -207,9 +205,7 @@ class PaymentService:
     ) -> tuple[PaymentSettlementEvidence, bool]:
         payment = self._get_for_update(payment_id)
         self.repository.lock_idempotency_key(payload.idempotency_key)
-        existing = self.repository.settlement_evidence_by_key(
-            payload.idempotency_key
-        )
+        existing = self.repository.settlement_evidence_by_key(payload.idempotency_key)
         if existing is not None:
             expected = {
                 "payment_id": payment.id,
@@ -223,9 +219,8 @@ class PaymentService:
             received_at_matches = self._as_utc(existing.received_at) == self._as_utc(
                 payload.received_at
             )
-            if (
-                not received_at_matches
-                or any(getattr(existing, key) != value for key, value in expected.items())
+            if not received_at_matches or any(
+                getattr(existing, key) != value for key, value in expected.items()
             ):
                 raise ValueError("Idempotency key conflicts with settlement evidence")
             return existing, False
@@ -277,16 +272,10 @@ class PaymentService:
                 correlation_id=correlation_id,
             )
 
-        keys = [
-            f"{payload.idempotency_key}:{index}"
-            for index in range(len(payload.allocations))
-        ]
+        keys = [f"{payload.idempotency_key}:{index}" for index in range(len(payload.allocations))]
         for key in keys:
             self.repository.lock_idempotency_key(key)
-        existing = [
-            self.repository.allocation_by_key(key)
-            for key in keys
-        ]
+        existing = [self.repository.allocation_by_key(key) for key in keys]
         if any(existing):
             if not all(existing):
                 raise ValueError("Allocation batch is incomplete and requires support review")
@@ -330,9 +319,7 @@ class PaymentService:
             )
             cumulative = per_claim.get(claim.id, Decimal("0")) + item.amount
             if cumulative > outstanding:
-                raise ValueError(
-                    f"Allocation exceeds outstanding amount for claim {claim.id}"
-                )
+                raise ValueError(f"Allocation exceeds outstanding amount for claim {claim.id}")
             per_claim[claim.id] = cumulative
             resolved.append((claim, submission))
 
@@ -382,9 +369,7 @@ class PaymentService:
 
         payment.matched_at = payment.matched_at or datetime.now(UTC)
         payment.matched_by_id = actor_id
-        payment.matching_method = (
-            "bulk_allocation" if len(allocations) > 1 else "manual_allocation"
-        )
+        payment.matching_method = "bulk_allocation" if len(allocations) > 1 else "manual_allocation"
         payment.matching_reason = payload.reason.strip()
         original_allocations = [
             row
@@ -395,9 +380,7 @@ class PaymentService:
         if len(claim_ids) == 1:
             payment.claim_id = next(iter(claim_ids))
             submission_ids = {row.submission_id for row in original_allocations}
-            payment.submission_id = (
-                next(iter(submission_ids)) if len(submission_ids) == 1 else None
-            )
+            payment.submission_id = next(iter(submission_ids)) if len(submission_ids) == 1 else None
         else:
             payment.claim_id = None
             payment.submission_id = None
@@ -512,9 +495,7 @@ class PaymentService:
 
     def candidates(self, payment_id: int) -> list[PaymentMatchCandidate]:
         payment = self.get(payment_id)
-        unallocated_amount = self.repository.allocatable_amount(payment).quantize(
-            _MONEY
-        )
+        unallocated_amount = self.repository.allocatable_amount(payment).quantize(_MONEY)
         if unallocated_amount <= 0:
             return []
 
@@ -527,8 +508,7 @@ class PaymentService:
         candidates: list[PaymentMatchCandidate] = []
         for claim, payer in self.repository.claim_candidates(currency=payment.currency):
             outstanding = max(
-                (claim.billed_amount or Decimal("0"))
-                - (claim.paid_amount or Decimal("0")),
+                (claim.billed_amount or Decimal("0")) - (claim.paid_amount or Decimal("0")),
                 Decimal("0"),
             ).quantize(_MONEY)
             reasons: list[str] = ["currency_match"]
@@ -593,10 +573,14 @@ class PaymentService:
     ) -> tuple[Claim | None, Submission | None]:
         submission = None
         if submission_id is not None:
-            submission = self.db.query(Submission).filter(
-                Submission.id == submission_id,
-                Submission.organization_id == self.organization_id,
-            ).first()
+            submission = (
+                self.db.query(Submission)
+                .filter(
+                    Submission.id == submission_id,
+                    Submission.organization_id == self.organization_id,
+                )
+                .first()
+            )
             if submission is None:
                 raise ValueError(f"Submission {submission_id} not found")
             if claim_id is not None and submission.claim_id != claim_id:
@@ -605,10 +589,14 @@ class PaymentService:
 
         claim = None
         if claim_id is not None:
-            claim = self.db.query(Claim).filter(
-                Claim.id == claim_id,
-                Claim.organization_id == self.organization_id,
-            ).first()
+            claim = (
+                self.db.query(Claim)
+                .filter(
+                    Claim.id == claim_id,
+                    Claim.organization_id == self.organization_id,
+                )
+                .first()
+            )
             if claim is None:
                 raise ValueError(f"Claim {claim_id} not found")
         return claim, submission
@@ -643,8 +631,7 @@ class PaymentService:
         ]
         if conflicts:
             raise ValueError(
-                "Payment reference conflicts with immutable fields: "
-                + ", ".join(conflicts)
+                "Payment reference conflicts with immutable fields: " + ", ".join(conflicts)
             )
 
     @staticmethod
@@ -736,9 +723,7 @@ class PaymentService:
         payload: PaymentAllocationBatchCreate,
         rows: list[PaymentAllocation],
     ) -> None:
-        for index, (item, row) in enumerate(
-            zip(payload.allocations, rows, strict=True)
-        ):
+        for index, (item, row) in enumerate(zip(payload.allocations, rows, strict=True)):
             if (
                 row.payment_id != payment.id
                 or row.claim_id != item.claim_id

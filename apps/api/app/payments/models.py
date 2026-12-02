@@ -66,9 +66,7 @@ class Payment(Base, TimestampMixin):
     organization_id: Mapped[int] = mapped_column(
         ForeignKey("organizations.id"), nullable=False, index=True
     )
-    claim_id: Mapped[int | None] = mapped_column(
-        ForeignKey("claims.id"), nullable=True, index=True
-    )
+    claim_id: Mapped[int | None] = mapped_column(ForeignKey("claims.id"), nullable=True, index=True)
     submission_id: Mapped[int | None] = mapped_column(
         ForeignKey("appeal_submissions.id"), nullable=True, index=True
     )
@@ -94,17 +92,13 @@ class Payment(Base, TimestampMixin):
         SqlEnum(PaymentSource), nullable=False, index=True
     )
     raw_payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
-    matched_at: Mapped[datetime | None] = mapped_column(
-        DateTime(timezone=True), nullable=True
-    )
+    matched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     matched_by_id: Mapped[int | None] = mapped_column(
         ForeignKey("users.id"), nullable=True, index=True
     )
     matching_method: Mapped[str | None] = mapped_column(String(30), nullable=True)
     matching_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
-    correlation_id: Mapped[str] = mapped_column(
-        String(36), nullable=False, unique=True, index=True
-    )
+    correlation_id: Mapped[str] = mapped_column(String(36), nullable=False, unique=True, index=True)
 
     claim = relationship("Claim")
     submission = relationship("Submission")
@@ -167,9 +161,7 @@ class PaymentSettlementEvidence(Base):
     organization_id: Mapped[int] = mapped_column(
         ForeignKey("organizations.id"), nullable=False, index=True
     )
-    payment_id: Mapped[int] = mapped_column(
-        ForeignKey("payments.id"), nullable=False, index=True
-    )
+    payment_id: Mapped[int] = mapped_column(ForeignKey("payments.id"), nullable=False, index=True)
     evidence_type: Mapped[str] = mapped_column(String(30), nullable=False, index=True)
     settlement_reference: Mapped[str] = mapped_column(String(255), nullable=False)
     amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
@@ -205,12 +197,8 @@ class PaymentAllocation(Base):
     organization_id: Mapped[int] = mapped_column(
         ForeignKey("organizations.id"), nullable=False, index=True
     )
-    payment_id: Mapped[int] = mapped_column(
-        ForeignKey("payments.id"), nullable=False, index=True
-    )
-    claim_id: Mapped[int] = mapped_column(
-        ForeignKey("claims.id"), nullable=False, index=True
-    )
+    payment_id: Mapped[int] = mapped_column(ForeignKey("payments.id"), nullable=False, index=True)
+    claim_id: Mapped[int] = mapped_column(ForeignKey("claims.id"), nullable=False, index=True)
     submission_id: Mapped[int | None] = mapped_column(
         ForeignKey("appeal_submissions.id"), nullable=True, index=True
     )

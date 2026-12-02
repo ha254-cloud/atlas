@@ -103,9 +103,7 @@ class SHAClaimSubmit(BaseModel):
     practitioner: SHAPractitionerInput
     invoice: SHAInvoiceInput
     claim_type: Literal["institutional", "professional", "oral", "pharmacy", "vision"]
-    claim_subtype: Literal[
-        "day-case", "rehabilitation", "inpatient", "outpatient", "emergency"
-    ]
+    claim_subtype: Literal["day-case", "rehabilitation", "inpatient", "outpatient", "emergency"]
     coverage: SHACoverageInput
     encounter: SHAEncounterInput
     diagnoses: list[SHADiagnosisMapping] = Field(min_length=1)

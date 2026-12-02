@@ -31,6 +31,7 @@ from app.models.payer import Payer
 # Shared fixtures / factories
 # ---------------------------------------------------------------------------
 
+
 @pytest.fixture()
 def db_session():
     engine = create_engine(
@@ -51,8 +52,11 @@ def make_claim(db_session, *, billed=Decimal("1000.00"), paid=Decimal("0.00"), s
     db_session.flush()
 
     patient = Patient(
-        organization_id=org.id, first_name="Jane", last_name="Doe",
-        medical_record_number="MRN-1", date_of_birth=date(1980, 1, 1),
+        organization_id=org.id,
+        first_name="Jane",
+        last_name="Doe",
+        medical_record_number="MRN-1",
+        date_of_birth=date(1980, 1, 1),
     )
     payer = Payer(organization_id=org.id, name="Acme Insurance", payer_code="ACME")
     db_session.add_all([patient, payer])
@@ -82,6 +86,7 @@ def run(coro):
 # CodingAgent
 # ---------------------------------------------------------------------------
 
+
 class TestCodingAgent:
     def test_normalizes_a_valid_response(self, db_session, monkeypatch):
         import app.agents.coding.agent as coding_module
@@ -89,7 +94,14 @@ class TestCodingAgent:
 
         async def fake_generate_json(*, task, prompt, system=None):
             return {
-                "issues": [{"code": "M1", "type": "missing_modifier", "description": "x", "recommended_fix": "Add 25"}],
+                "issues": [
+                    {
+                        "code": "M1",
+                        "type": "missing_modifier",
+                        "description": "x",
+                        "recommended_fix": "Add 25",
+                    }
+                ],
                 "confidence": 150,  # out of range on purpose
                 "summary": "Needs a modifier.",
                 "resubmit_recommended": True,
@@ -130,6 +142,7 @@ class TestCodingAgent:
 # DocumentationAgent
 # ---------------------------------------------------------------------------
 
+
 class TestDocumentationAgent:
     def test_reports_complete_when_no_requirements(self, db_session):
         from app.agents.documentation.agent import DocumentationAgent
@@ -160,6 +173,7 @@ class TestDocumentationAgent:
 # ---------------------------------------------------------------------------
 # ComplianceAgent
 # ---------------------------------------------------------------------------
+
 
 class TestComplianceAgent:
     def test_flags_timely_filing_as_blocking(self, db_session):
@@ -200,6 +214,7 @@ class TestComplianceAgent:
 # RiskAgent
 # ---------------------------------------------------------------------------
 
+
 class StubAIEngine:
     def __init__(self, response: dict):
         self._response = response
@@ -212,11 +227,15 @@ class TestRiskAgent:
     def test_computes_risk_score_and_priority(self, db_session):
         from app.agents.risk.agent import RiskAgent
 
-        engine = StubAIEngine({
-            "denial_cause": "missing_modifier", "confidence": 0.9,
-            "recovery_probability": 0.8, "explanation": "x",
-            "recommended_corrections": ["Add modifier 25"],
-        })
+        engine = StubAIEngine(
+            {
+                "denial_cause": "missing_modifier",
+                "confidence": 0.9,
+                "recovery_probability": 0.8,
+                "explanation": "x",
+                "recommended_corrections": ["Add modifier 25"],
+            }
+        )
         org, claim = make_claim(db_session, billed=Decimal("1000.00"), paid=Decimal("0.00"))
         context = _fake_context(claim, org)
 
@@ -248,6 +267,7 @@ class TestRiskAgent:
 # ---------------------------------------------------------------------------
 # RecoveryAgent
 # ---------------------------------------------------------------------------
+
 
 class TestRecoveryAgent:
     def test_write_off_when_compliance_blocking(self, db_session):
@@ -315,6 +335,7 @@ class TestRecoveryAgent:
 # AppealAgent
 # ---------------------------------------------------------------------------
 
+
 class TestAppealAgent:
     def test_wraps_appeal_service(self, db_session, monkeypatch):
         import app.agents.appeal.agent as appeal_module
@@ -364,17 +385,24 @@ class TestAppealAgent:
 # AgentRegistry
 # ---------------------------------------------------------------------------
 
+
 def test_registry_has_all_six_default_agents():
     from app.agents.registry import registry
 
     assert set(registry.list_names()) == {
-        "coding", "documentation", "compliance", "risk", "recovery", "appeal",
+        "coding",
+        "documentation",
+        "compliance",
+        "risk",
+        "recovery",
+        "appeal",
     }
 
 
 # ---------------------------------------------------------------------------
 # AgentOrchestrator — conflict detection + end-to-end phasing/persistence
 # ---------------------------------------------------------------------------
+
 
 class TestOrchestratorConflictDetection:
     def test_detects_risk_vs_compliance_conflict(self, db_session):
@@ -415,40 +443,65 @@ class TestOrchestratorEndToEnd:
 
         class FakeCodingAgent(BaseAgent):
             name = "coding"
+
             async def run(self, context):
                 return AgentResult(agent=self.name, output={"issues": []}, duration_ms=1)
 
         class FakeDocumentationAgent(BaseAgent):
             name = "documentation"
+
             async def run(self, context):
                 return AgentResult(agent=self.name, output={"is_complete": True}, duration_ms=1)
 
         class FakeComplianceAgent(BaseAgent):
             name = "compliance"
+
             async def run(self, context):
                 return AgentResult(agent=self.name, output={"blocking": False}, duration_ms=1)
 
         class FakeRiskAgent(BaseAgent):
             name = "risk"
+
             async def run(self, context):
-                return AgentResult(agent=self.name, output={"recovery_probability_pct": 90.0, "priority": "high"}, duration_ms=1)
+                return AgentResult(
+                    agent=self.name,
+                    output={"recovery_probability_pct": 90.0, "priority": "high"},
+                    duration_ms=1,
+                )
 
         class FakeRecoveryAgent(BaseAgent):
             name = "recovery"
+
             async def run(self, context):
-                return AgentResult(agent=self.name, output={"recommended_action": "appeal", "reason": "test", "estimated_recovery": 500.0}, duration_ms=1)
+                return AgentResult(
+                    agent=self.name,
+                    output={
+                        "recommended_action": "appeal",
+                        "reason": "test",
+                        "estimated_recovery": 500.0,
+                    },
+                    duration_ms=1,
+                )
 
         class FakeAppealAgent(BaseAgent):
             name = "appeal"
+
             async def run(self, context):
                 return AgentResult(agent=self.name, output={"appeal_id": 7}, duration_ms=1)
 
         real_registry = registry_module.registry
-        monkeypatch.setattr(real_registry, "_agents", {
-            "coding": FakeCodingAgent, "documentation": FakeDocumentationAgent,
-            "compliance": FakeComplianceAgent, "risk": FakeRiskAgent,
-            "recovery": FakeRecoveryAgent, "appeal": FakeAppealAgent,
-        })
+        monkeypatch.setattr(
+            real_registry,
+            "_agents",
+            {
+                "coding": FakeCodingAgent,
+                "documentation": FakeDocumentationAgent,
+                "compliance": FakeComplianceAgent,
+                "risk": FakeRiskAgent,
+                "recovery": FakeRecoveryAgent,
+                "appeal": FakeAppealAgent,
+            },
+        )
 
         org, claim = make_claim(db_session)
         orchestrator = AgentOrchestrator(db_session, organization_id=org.id)
@@ -458,13 +511,22 @@ class TestOrchestratorEndToEnd:
         assert result["agent_outputs"]["appeal"]["appeal_id"] == 7
         assert result["final_decision"]["recommended_action"] == "appeal"
 
-        analysis = db_session.query(ClaimAnalysis).filter(ClaimAnalysis.claim_id == claim.id).first()
+        analysis = (
+            db_session.query(ClaimAnalysis).filter(ClaimAnalysis.claim_id == claim.id).first()
+        )
         assert analysis is not None
         assert analysis.multi_agent_result["run_id"] == result["run_id"]
 
-        logs = db_session.query(AgentExecutionLog).filter(AgentExecutionLog.claim_id == claim.id).all()
+        logs = (
+            db_session.query(AgentExecutionLog).filter(AgentExecutionLog.claim_id == claim.id).all()
+        )
         assert {log.agent_name for log in logs} == {
-            "coding", "documentation", "compliance", "risk", "recovery", "appeal",
+            "coding",
+            "documentation",
+            "compliance",
+            "risk",
+            "recovery",
+            "appeal",
         }
 
     def test_run_skips_appeal_when_not_recommended(self, db_session, monkeypatch):
@@ -479,6 +541,7 @@ class TestOrchestratorEndToEnd:
 
         class FakeComplianceAgent(FakeAgent):
             name = "compliance"
+
             async def run(self, context):
                 return AgentResult(agent=self.name, output={"blocking": False}, duration_ms=1)
 
@@ -493,18 +556,30 @@ class TestOrchestratorEndToEnd:
 
         class FakeRecoveryAgent(FakeAgent):
             name = "recovery"
+
             async def run(self, context):
-                return AgentResult(agent=self.name, output={"recommended_action": "write_off", "reason": "test"}, duration_ms=1)
+                return AgentResult(
+                    agent=self.name,
+                    output={"recommended_action": "write_off", "reason": "test"},
+                    duration_ms=1,
+                )
 
         class FakeAppealAgent(FakeAgent):
             name = "appeal"
 
         real_registry = registry_module.registry
-        monkeypatch.setattr(real_registry, "_agents", {
-            "coding": FakeCodingAgent, "documentation": FakeDocumentationAgent,
-            "compliance": FakeComplianceAgent, "risk": FakeRiskAgent,
-            "recovery": FakeRecoveryAgent, "appeal": FakeAppealAgent,
-        })
+        monkeypatch.setattr(
+            real_registry,
+            "_agents",
+            {
+                "coding": FakeCodingAgent,
+                "documentation": FakeDocumentationAgent,
+                "compliance": FakeComplianceAgent,
+                "risk": FakeRiskAgent,
+                "recovery": FakeRecoveryAgent,
+                "appeal": FakeAppealAgent,
+            },
+        )
 
         org, claim = make_claim(db_session)
         orchestrator = AgentOrchestrator(db_session, organization_id=org.id)
@@ -512,9 +587,14 @@ class TestOrchestratorEndToEnd:
         result = run(orchestrator.run(claim.id))
 
         assert "appeal" not in result["agent_outputs"]
-        logs = db_session.query(AgentExecutionLog).filter(
-            AgentExecutionLog.claim_id == claim.id, AgentExecutionLog.agent_name == "appeal",
-        ).all()
+        logs = (
+            db_session.query(AgentExecutionLog)
+            .filter(
+                AgentExecutionLog.claim_id == claim.id,
+                AgentExecutionLog.agent_name == "appeal",
+            )
+            .all()
+        )
         assert len(logs) == 1
         assert logs[0].status == "skipped"
 
@@ -522,6 +602,7 @@ class TestOrchestratorEndToEnd:
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
 
 def _fake_context(claim, org, *, denial_code_info=None, documents=None, denial=None):
     from app.agents.context import ClaimContext

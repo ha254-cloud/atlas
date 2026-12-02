@@ -80,18 +80,12 @@ class InvoiceLine(Base):
     __tablename__ = "invoice_lines"
 
     id: Mapped[int] = mapped_column(primary_key=True)
-    invoice_id: Mapped[int] = mapped_column(
-        ForeignKey("invoices.id"), nullable=False, index=True
-    )
+    invoice_id: Mapped[int] = mapped_column(ForeignKey("invoices.id"), nullable=False, index=True)
     recovery_id: Mapped[int] = mapped_column(
         ForeignKey("recoveries.id"), nullable=False, unique=True, index=True
     )
-    payment_id: Mapped[int] = mapped_column(
-        ForeignKey("payments.id"), nullable=False, index=True
-    )
-    claim_id: Mapped[int] = mapped_column(
-        ForeignKey("claims.id"), nullable=False, index=True
-    )
+    payment_id: Mapped[int] = mapped_column(ForeignKey("payments.id"), nullable=False, index=True)
+    claim_id: Mapped[int] = mapped_column(ForeignKey("claims.id"), nullable=False, index=True)
     attribution_version_id: Mapped[int | None] = mapped_column(
         ForeignKey("recovery_attribution_versions.id"),
         nullable=True,
@@ -126,8 +120,7 @@ class InvoiceCreditNote(Base):
             name="uq_invoice_credit_notes_org_attribution_resolution",
         ),
         CheckConstraint(
-            "(payment_allocation_id IS NOT NULL) <> "
-            "(attribution_resolution_id IS NOT NULL)",
+            "(payment_allocation_id IS NOT NULL) <> (attribution_resolution_id IS NOT NULL)",
             name="ck_invoice_credit_notes_single_source",
         ),
         UniqueConstraint(
@@ -141,9 +134,7 @@ class InvoiceCreditNote(Base):
     organization_id: Mapped[int] = mapped_column(
         ForeignKey("organizations.id"), nullable=False, index=True
     )
-    invoice_id: Mapped[int] = mapped_column(
-        ForeignKey("invoices.id"), nullable=False, index=True
-    )
+    invoice_id: Mapped[int] = mapped_column(ForeignKey("invoices.id"), nullable=False, index=True)
     invoice_line_id: Mapped[int] = mapped_column(
         ForeignKey("invoice_lines.id"), nullable=False, index=True
     )
@@ -157,18 +148,10 @@ class InvoiceCreditNote(Base):
     )
     credit_note_number: Mapped[str] = mapped_column(String(50), nullable=False)
     adjustment_type: Mapped[str] = mapped_column(String(20), nullable=False)
-    recovered_adjustment_amount: Mapped[Decimal] = mapped_column(
-        Numeric(14, 2), nullable=False
-    )
-    fee_adjustment_amount: Mapped[Decimal] = mapped_column(
-        Numeric(14, 2), nullable=False
-    )
-    vat_adjustment_amount: Mapped[Decimal] = mapped_column(
-        Numeric(14, 2), nullable=False
-    )
-    total_credit_amount: Mapped[Decimal] = mapped_column(
-        Numeric(14, 2), nullable=False
-    )
+    recovered_adjustment_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    fee_adjustment_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    vat_adjustment_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    total_credit_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
     reason: Mapped[str] = mapped_column(String(500), nullable=False)
     issued_by: Mapped[int] = mapped_column(ForeignKey("users.id"), nullable=False)
@@ -192,17 +175,11 @@ class InvoiceReconciliationRun(Base):
     organization_id: Mapped[int] = mapped_column(
         ForeignKey("organizations.id"), nullable=False, index=True
     )
-    invoice_id: Mapped[int] = mapped_column(
-        ForeignKey("invoices.id"), nullable=False, index=True
-    )
+    invoice_id: Mapped[int] = mapped_column(ForeignKey("invoices.id"), nullable=False, index=True)
     status: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
     source_payment_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
-    expected_recovered_amount: Mapped[Decimal] = mapped_column(
-        Numeric(14, 2), nullable=False
-    )
-    actual_recovered_amount: Mapped[Decimal] = mapped_column(
-        Numeric(14, 2), nullable=False
-    )
+    expected_recovered_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
+    actual_recovered_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     expected_fee_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     actual_fee_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     expected_vat_amount: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)

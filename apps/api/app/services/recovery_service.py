@@ -34,14 +34,18 @@ class RecoveryAttributionService:
         if submission.claim_id is None:
             raise ValueError("Submission is not linked to a claim")
 
-        existing = self.db.query(Recovery).filter(
-            Recovery.submission_id == submission.id,
-            Recovery.organization_id == self.organization_id,
-        ).first()
+        existing = (
+            self.db.query(Recovery)
+            .filter(
+                Recovery.submission_id == submission.id,
+                Recovery.organization_id == self.organization_id,
+            )
+            .first()
+        )
         recovered_amount = paid_amount.quantize(_MONEY, rounding=ROUND_HALF_UP)
-        fee_amount = (
-            recovered_amount * fee_percentage / Decimal("100")
-        ).quantize(_MONEY, rounding=ROUND_HALF_UP)
+        fee_amount = (recovered_amount * fee_percentage / Decimal("100")).quantize(
+            _MONEY, rounding=ROUND_HALF_UP
+        )
         recovery = existing or Recovery(
             organization_id=self.organization_id,
             claim_id=submission.claim_id,
@@ -66,10 +70,14 @@ class RecoveryAttributionService:
         return recovery
 
     def get(self, recovery_id: int) -> Recovery:
-        recovery = self.db.query(Recovery).filter(
-            Recovery.id == recovery_id,
-            Recovery.organization_id == self.organization_id,
-        ).first()
+        recovery = (
+            self.db.query(Recovery)
+            .filter(
+                Recovery.id == recovery_id,
+                Recovery.organization_id == self.organization_id,
+            )
+            .first()
+        )
         if recovery is None:
             raise ValueError(f"Recovery {recovery_id} not found")
         return recovery

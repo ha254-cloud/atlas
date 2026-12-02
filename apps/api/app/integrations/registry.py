@@ -26,8 +26,7 @@ class IntegrationRegistry:
         if cls is None:
             supported = list(self._connectors.keys())
             raise ConnectorNotFoundError(
-                f"No connector registered for '{provider}'. "
-                f"Supported providers: {supported}"
+                f"No connector registered for '{provider}'. Supported providers: {supported}"
             )
         return cls(**kwargs)
 
@@ -51,8 +50,7 @@ class SubmissionConnectorRegistry:
         if connector_class is None:
             supported = sorted(self._connectors)
             raise ConnectorNotFoundError(
-                f"No submission connector registered for '{name}'. "
-                f"Supported providers: {supported}"
+                f"No submission connector registered for '{name}'. Supported providers: {supported}"
             )
         return connector_class(**config)
 

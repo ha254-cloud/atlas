@@ -39,13 +39,8 @@ class SHAExchangeService:
     ) -> SHAExchange:
         existing = self.repository.by_idempotency_key(payload.idempotency_key)
         if existing is not None:
-            if (
-                existing.claim_id != claim_id
-                or existing.integration_id != payload.integration_id
-            ):
-                raise ValueError(
-                    "idempotency_key is already used for another claim or integration"
-                )
+            if existing.claim_id != claim_id or existing.integration_id != payload.integration_id:
+                raise ValueError("idempotency_key is already used for another claim or integration")
             return existing
 
         claim = self.repository.claim(claim_id)
@@ -221,9 +216,7 @@ class SHAExchangeService:
         before = self._state(exchange)
         now = datetime.now(UTC)
         external_reference = (
-            summary["claim_response_id"]
-            or result.external_reference
-            or exchange.external_reference
+            summary["claim_response_id"] or result.external_reference or exchange.external_reference
         )
         if not external_reference:
             raise SHAConnectorError(
@@ -284,11 +277,7 @@ class SHAExchangeService:
             },
         )
         EventPublisher(self.db).publish(
-            (
-                EventType.CLAIM_SUBMITTED
-                if submitted
-                else EventType.CLAIM_ADJUDICATION_RECEIVED
-            ),
+            (EventType.CLAIM_SUBMITTED if submitted else EventType.CLAIM_ADJUDICATION_RECEIVED),
             {
                 "organization_id": self.organization_id,
                 "claim_id": exchange.claim_id,
@@ -418,9 +407,7 @@ class SHAExchangeService:
             "outcome": exchange.outcome,
             "workflow_state": exchange.workflow_state,
             "approved_amount": (
-                str(exchange.approved_amount)
-                if exchange.approved_amount is not None
-                else None
+                str(exchange.approved_amount) if exchange.approved_amount is not None else None
             ),
             "currency": exchange.currency,
             "error_code": exchange.error_code,

@@ -114,17 +114,11 @@ class Payer(Base, TimestampMixin):
         server_default="approved",
         index=True,
     )
-    submitted_by: Mapped[int | None] = mapped_column(
-        ForeignKey("users.id"), nullable=True
-    )
+    submitted_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    approved_by: Mapped[int | None] = mapped_column(
-        ForeignKey("users.id"), nullable=True
-    )
+    approved_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     approved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    rejected_by: Mapped[int | None] = mapped_column(
-        ForeignKey("users.id"), nullable=True
-    )
+    rejected_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     rejected_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     rejection_reason: Mapped[str | None] = mapped_column(String(500), nullable=True)
 

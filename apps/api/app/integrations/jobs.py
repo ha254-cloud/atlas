@@ -62,9 +62,7 @@ def run_sync_job(
             if file_ids:
                 settings = dict(row.settings or {})
                 processed = list(
-                    dict.fromkeys(
-                        [*(settings.get("processed_files") or []), *sorted(file_ids)]
-                    )
+                    dict.fromkeys([*(settings.get("processed_files") or []), *sorted(file_ids)])
                 )
                 settings["processed_files"] = processed[-1000:]
                 row.settings = settings
@@ -99,11 +97,7 @@ def schedule_all_syncs(db: Session) -> list[int]:
     """
     from app.workers.tasks import sync_integration
 
-    active = (
-        db.query(Integration)
-        .filter(Integration.status.in_(["active", "pending"]))
-        .all()
-    )
+    active = db.query(Integration).filter(Integration.status.in_(["active", "pending"])).all()
 
     job_ids = []
     for integration in active:

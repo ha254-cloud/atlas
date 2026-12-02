@@ -69,8 +69,7 @@ def validate_provider_credentials(provider: str, credentials: CredentialContract
         raise ValueError(f"No credential contract is registered for provider '{provider}'")
     if credentials.kind != expected_kind:
         raise ValueError(
-            f"Provider '{provider}' requires {expected_kind} credentials, "
-            f"not {credentials.kind}"
+            f"Provider '{provider}' requires {expected_kind} credentials, not {credentials.kind}"
         )
 
 

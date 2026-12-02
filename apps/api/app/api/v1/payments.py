@@ -133,9 +133,7 @@ def list_payments(
                     recovery_verified=recovery.verified,
                     attribution_status=attribution.status if attribution else None,
                     attributed_eligible_amount=(
-                        float(attribution.eligible_amount)
-                        if attribution is not None
-                        else None
+                        float(attribution.eligible_amount) if attribution is not None else None
                     ),
                     invoice_id=invoice_line.invoice_id if invoice_line else None,
                     invoice_generated=invoice_line is not None,
@@ -377,8 +375,7 @@ def allocate_payment(
                 entity_id=payment_id,
                 before_state={
                     "allocated_amount": str(
-                        result.allocated_amount
-                        - sum(row.amount for row in result.allocations)
+                        result.allocated_amount - sum(row.amount for row in result.allocations)
                     )
                 },
                 after_state={
@@ -398,8 +395,7 @@ def allocate_payment(
         db.rollback()
         code = (
             status.HTTP_409_CONFLICT
-            if "Idempotency key conflicts" in str(exc)
-            or "incomplete" in str(exc)
+            if "Idempotency key conflicts" in str(exc) or "incomplete" in str(exc)
             else status.HTTP_404_NOT_FOUND
             if "not found" in str(exc)
             else status.HTTP_400_BAD_REQUEST

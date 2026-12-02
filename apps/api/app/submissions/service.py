@@ -65,7 +65,9 @@ class SubmissionService:
             return existing
         if appeal.status != AppealStatus.APPROVED:
             raise ValueError("Submission requires a human-approved appeal")
-        blockers = AppealService(self.db, self.organization_id).check_submission_readiness(appeal_id)
+        blockers = AppealService(self.db, self.organization_id).check_submission_readiness(
+            appeal_id
+        )
         if blockers:
             raise ValueError("Appeal is not ready for submission: " + " ".join(blockers))
 
@@ -101,7 +103,9 @@ class SubmissionService:
                 appeal.pdf_document.organization_id != self.organization_id
                 or appeal.pdf_document.claim_id != claim.id
             ):
-                raise ValueError("Approved appeal PDF does not match the submission tenant and claim")
+                raise ValueError(
+                    "Approved appeal PDF does not match the submission tenant and claim"
+                )
             attachment_files.append(
                 SubmissionAttachment(
                     filename=appeal.pdf_document.filename,
@@ -231,19 +235,27 @@ class SubmissionService:
         raise RuntimeError("Use check_pending_submissions Celery task for connector polling")
 
     def _appeal(self, appeal_id: int) -> Appeal:
-        appeal = self.db.query(Appeal).filter(
-            Appeal.id == appeal_id,
-            Appeal.organization_id == self.organization_id,
-        ).first()
+        appeal = (
+            self.db.query(Appeal)
+            .filter(
+                Appeal.id == appeal_id,
+                Appeal.organization_id == self.organization_id,
+            )
+            .first()
+        )
         if appeal is None:
             raise ValueError(f"Appeal {appeal_id} not found")
         return appeal
 
     def _claim(self, claim_id: int) -> Claim:
-        claim = self.db.query(Claim).filter(
-            Claim.id == claim_id,
-            Claim.organization_id == self.organization_id,
-        ).first()
+        claim = (
+            self.db.query(Claim)
+            .filter(
+                Claim.id == claim_id,
+                Claim.organization_id == self.organization_id,
+            )
+            .first()
+        )
         if claim is None:
             raise ValueError(f"Claim {claim_id} not found")
         return claim
@@ -271,13 +283,18 @@ class SubmissionService:
                     self.organization_id,
                 )
         elif connector is None:
-            integration = self.db.query(Integration).filter(
-                Integration.organization_id == self.organization_id,
-                Integration.status == IntegrationStatus.ACTIVE,
-            ).all()
+            integration = (
+                self.db.query(Integration)
+                .filter(
+                    Integration.organization_id == self.organization_id,
+                    Integration.status == IntegrationStatus.ACTIVE,
+                )
+                .all()
+            )
             integration = next(
                 (
-                    item for item in integration
+                    item
+                    for item in integration
                     if (item.settings or {}).get("submission_enabled", False)
                 ),
                 None,
@@ -307,13 +324,15 @@ class SubmissionService:
         message: str | None,
         payload: dict | None = None,
     ) -> None:
-        self.db.add(SubmissionEvent(
-            organization_id=self.organization_id,
-            submission_id=submission.id,
-            status=status,
-            message=message,
-            payload=payload,
-        ))
+        self.db.add(
+            SubmissionEvent(
+                organization_id=self.organization_id,
+                submission_id=submission.id,
+                status=status,
+                message=message,
+                payload=payload,
+            )
+        )
 
     def _record_claim_status(
         self,
@@ -339,41 +358,44 @@ class SubmissionService:
         paid_amount: Decimal | None,
     ) -> None:
         if paid_amount is None or paid_amount <= 0:
-            submission.failure_reason = (
-                "Connector reported paid without an amount; financial outcome requires reconciliation"
-            )
+            submission.failure_reason = "Connector reported paid without an amount; financial outcome requires reconciliation"
             return
         appeal = submission.appeal
         claim = self._claim(appeal.claim_id)
         recovery_case = None
         if appeal.recovery_case_id is not None:
-            recovery_case = self.db.query(RecoveryCase).filter(
-                RecoveryCase.id == appeal.recovery_case_id,
-                RecoveryCase.organization_id == self.organization_id,
-            ).first()
+            recovery_case = (
+                self.db.query(RecoveryCase)
+                .filter(
+                    RecoveryCase.id == appeal.recovery_case_id,
+                    RecoveryCase.organization_id == self.organization_id,
+                )
+                .first()
+            )
         if recovery_case is not None:
             recovery_case.recovered_amount = paid_amount
             recovery_case.atlas_fee = paid_amount * Decimal("0.05")
             recovery_case.payment_received_at = datetime.utcnow()
             recovery_case.status = RecoveryStatus.RECOVERED
-        result = PaymentService(self.db, self.organization_id).ingest(PaymentIngest(
-            claim_id=claim.id,
-            submission_id=submission.id,
-            payer_name=claim.payer.name,
-            payment_reference=(
-                f"{submission.connector}:"
-                f"{submission.external_reference or submission.id}:paid"
-            ),
-            payment_date=date.today(),
-            expected_amount=claim.billed_amount or Decimal("0"),
-            paid_amount=paid_amount,
-            adjustment_amount=(claim.billed_amount or Decimal("0")) - paid_amount,
-            currency=claim.currency,
-            payment_method=submission.connector,
-            status=PaymentStatus.PAID,
-            source=PaymentSource.API,
-            raw_payload=dict(submission.response_payload or {}),
-        ))
+        result = PaymentService(self.db, self.organization_id).ingest(
+            PaymentIngest(
+                claim_id=claim.id,
+                submission_id=submission.id,
+                payer_name=claim.payer.name,
+                payment_reference=(
+                    f"{submission.connector}:{submission.external_reference or submission.id}:paid"
+                ),
+                payment_date=date.today(),
+                expected_amount=claim.billed_amount or Decimal("0"),
+                paid_amount=paid_amount,
+                adjustment_amount=(claim.billed_amount or Decimal("0")) - paid_amount,
+                currency=claim.currency,
+                payment_method=submission.connector,
+                status=PaymentStatus.PAID,
+                source=PaymentSource.API,
+                raw_payload=dict(submission.response_payload or {}),
+            )
+        )
         recovery = result.payment.recovery
         ClaimTimeline(self.db).record(
             organization_id=self.organization_id,
@@ -387,15 +409,18 @@ class SubmissionService:
             ClaimWorkflowState.RECOVERED,
             reason="Payer payment detected",
         )
-        self.publisher.publish(EventType.PAYMENT_RECEIVED, {
-            "organization_id": self.organization_id,
-            "claim_id": appeal.claim_id,
-            "submission_id": submission.id,
-            "recovery_case_id": recovery_case.id if recovery_case else None,
-            "recovery_id": recovery.id,
-            "payment_id": result.payment.id,
-            "recovered_amount": float(paid_amount),
-        })
+        self.publisher.publish(
+            EventType.PAYMENT_RECEIVED,
+            {
+                "organization_id": self.organization_id,
+                "claim_id": appeal.claim_id,
+                "submission_id": submission.id,
+                "recovery_case_id": recovery_case.id if recovery_case else None,
+                "recovery_id": recovery.id,
+                "payment_id": result.payment.id,
+                "recovered_amount": float(paid_amount),
+            },
+        )
 
     @staticmethod
     def _apply_status_timestamps(
@@ -425,11 +450,14 @@ class SubmissionService:
         self._publish(EventType.APPEAL_SUBMISSION_UPDATED, submission)
 
     def _publish(self, event_type: EventType, submission: Submission) -> None:
-        self.publisher.publish(event_type, {
-            "organization_id": self.organization_id,
-            "submission_id": submission.id,
-            "claim_id": submission.claim_id,
-            "appeal_id": submission.appeal_id,
-            "status": submission.status.value,
-            "external_reference": submission.external_reference,
-        })
+        self.publisher.publish(
+            event_type,
+            {
+                "organization_id": self.organization_id,
+                "submission_id": submission.id,
+                "claim_id": submission.claim_id,
+                "appeal_id": submission.appeal_id,
+                "status": submission.status.value,
+                "external_reference": submission.external_reference,
+            },
+        )

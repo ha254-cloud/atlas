@@ -86,9 +86,9 @@ class RecoveryAttributionService:
             _MONEY,
             rounding=ROUND_HALF_UP,
         )
-        fee_amount = (
-            recovered_amount * fee_percentage / Decimal("100")
-        ).quantize(_MONEY, rounding=ROUND_HALF_UP)
+        fee_amount = (recovered_amount * fee_percentage / Decimal("100")).quantize(
+            _MONEY, rounding=ROUND_HALF_UP
+        )
         recovery = existing or Recovery(
             organization_id=self.organization_id,
             claim_id=resolved_claim_id,
@@ -130,9 +130,7 @@ class RecoveryAttributionService:
             raise ValueError("Recovery projection not found for payment allocation")
         current = self.repository.latest_attribution(recovery.id)
         if current is not None and current.status == AttributionStatus.DISPUTED:
-            raise ValueError(
-                "Payment allocation cannot be adjusted while attribution is disputed"
-            )
+            raise ValueError("Payment allocation cannot be adjusted while attribution is disputed")
 
         net_amount = net_amount.quantize(_MONEY, rounding=ROUND_HALF_UP)
         recovery.paid_amount = net_amount
@@ -204,19 +202,27 @@ class RecoveryAttributionService:
         actor_id: int,
         correlation_id: str,
     ) -> RecoveryIntervention:
-        claim = self.db.query(Claim).filter(
-            Claim.id == payload.claim_id,
-            Claim.organization_id == self.organization_id,
-        ).first()
+        claim = (
+            self.db.query(Claim)
+            .filter(
+                Claim.id == payload.claim_id,
+                Claim.organization_id == self.organization_id,
+            )
+            .first()
+        )
         if claim is None:
             raise ValueError(f"Claim {payload.claim_id} not found")
         submission = None
         if payload.submission_id is not None:
-            submission = self.db.query(Submission).filter(
-                Submission.id == payload.submission_id,
-                Submission.organization_id == self.organization_id,
-                Submission.claim_id == claim.id,
-            ).first()
+            submission = (
+                self.db.query(Submission)
+                .filter(
+                    Submission.id == payload.submission_id,
+                    Submission.organization_id == self.organization_id,
+                    Submission.claim_id == claim.id,
+                )
+                .first()
+            )
             if submission is None:
                 raise ValueError(f"Submission {payload.submission_id} not found")
             existing = self.repository.intervention_for_submission(
@@ -226,14 +232,11 @@ class RecoveryAttributionService:
             if existing is not None:
                 if (
                     existing.claim_id == payload.claim_id
-                    and self._as_utc(existing.occurred_at)
-                    == self._as_utc(payload.occurred_at)
+                    and self._as_utc(existing.occurred_at) == self._as_utc(payload.occurred_at)
                     and existing.reason == payload.reason.strip()
                 ):
                     return existing
-                raise ValueError(
-                    "Submission intervention conflicts with immutable evidence"
-                )
+                raise ValueError("Submission intervention conflicts with immutable evidence")
         intervention = RecoveryIntervention(
             organization_id=self.organization_id,
             claim_id=claim.id,
@@ -266,9 +269,7 @@ class RecoveryAttributionService:
         if not recovery.verified:
             raise ValueError("Recovery must be verified before attribution")
         if recovery.verified_by == actor_id:
-            raise ValueError(
-                "Attribution approver must differ from the recovery verifier"
-            )
+            raise ValueError("Attribution approver must differ from the recovery verifier")
         if self.repository.latest_attribution(recovery.id) is not None:
             raise ValueError(
                 "Recovery already has an attribution decision; use the dispute workflow"
@@ -286,9 +287,7 @@ class RecoveryAttributionService:
         ).effective_on(recovery.payment_date)
         confirmed_amount = self.repository.net_allocated_for_recovery(recovery)
         eligible_amount = (
-            confirmed_amount
-            if status == AttributionStatus.ELIGIBLE
-            else Decimal("0.00")
+            confirmed_amount if status == AttributionStatus.ELIGIBLE else Decimal("0.00")
         )
         return self._append_attribution(
             recovery,
@@ -302,8 +301,7 @@ class RecoveryAttributionService:
             vat_percentage=schedule.vat_percentage,
             currency=schedule.currency,
             payment_terms_days=schedule.payment_terms_days,
-            dispute_expires_at=datetime.now(UTC)
-            + timedelta(days=schedule.dispute_period_days),
+            dispute_expires_at=datetime.now(UTC) + timedelta(days=schedule.dispute_period_days),
             created_by=actor_id,
             reason=payload.reason,
             correlation_id=correlation_id,
@@ -411,9 +409,7 @@ class RecoveryAttributionService:
         attribution = self._append_attribution(
             recovery,
             status=(
-                AttributionStatus.ELIGIBLE
-                if eligible_amount > 0
-                else AttributionStatus.INELIGIBLE
+                AttributionStatus.ELIGIBLE if eligible_amount > 0 else AttributionStatus.INELIGIBLE
             ),
             intervention_id=disputed.intervention_id,
             confirmed_amount=disputed.confirmed_amount,
@@ -547,9 +543,7 @@ class RecoveryAttributionService:
     ) -> Decimal:
         if payload.outcome == AttributionDisputeOutcome.UPHELD:
             if payload.eligible_amount not in (None, previous_eligible_amount):
-                raise ValueError(
-                    "Upheld dispute must preserve the prior eligible amount"
-                )
+                raise ValueError("Upheld dispute must preserve the prior eligible amount")
             return previous_eligible_amount.quantize(_MONEY)
         if payload.outcome == AttributionDisputeOutcome.ACCEPTED:
             if payload.eligible_amount not in (None, Decimal("0")):
@@ -558,9 +552,13 @@ class RecoveryAttributionService:
         if payload.eligible_amount is None:
             raise ValueError("Partially upheld dispute requires eligible_amount")
         eligible_amount = payload.eligible_amount.quantize(_MONEY)
-        if not Decimal("0") < eligible_amount < min(
-            previous_eligible_amount,
-            confirmed_amount,
+        if (
+            not Decimal("0")
+            < eligible_amount
+            < min(
+                previous_eligible_amount,
+                confirmed_amount,
+            )
         ):
             raise ValueError(
                 "Partially upheld eligible amount must be positive and below "

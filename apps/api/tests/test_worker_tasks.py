@@ -27,9 +27,7 @@ def test_every_beat_task_is_registered():
 
     celery.loader.import_default_modules()
 
-    scheduled_tasks = {
-        entry["task"] for entry in celery.conf.beat_schedule.values()
-    }
+    scheduled_tasks = {entry["task"] for entry in celery.conf.beat_schedule.values()}
     assert scheduled_tasks <= set(celery.tasks)
 
 
@@ -105,9 +103,7 @@ def test_requeue_pending_workflow_events_is_tenant_scoped_and_closes_session(
     monkeypatch.setattr("app.workflows.repository.WorkflowRepository", FakeRepository)
     monkeypatch.setattr(
         "app.workers.tasks.process_workflow_event.delay",
-        lambda event_id, organization_id: queued.append(
-            (event_id, organization_id)
-        ),
+        lambda event_id, organization_id: queued.append((event_id, organization_id)),
     )
 
     assert requeue_pending_workflow_events.run() == {
@@ -149,9 +145,7 @@ def test_workflow_trigger_dispatch_includes_persisted_organization(monkeypatch):
     queued = []
     monkeypatch.setattr(
         "app.workers.tasks.process_workflow_event.delay",
-        lambda event_id, organization_id: queued.append(
-            (event_id, organization_id)
-        ),
+        lambda event_id, organization_id: queued.append((event_id, organization_id)),
     )
 
     WorkflowTriggerHandler._dispatch(7, 42)

@@ -148,11 +148,11 @@ class PayerService:
     ) -> Payer:
         payer = self.get(payer_id)
         if payer.approval_status != "pending_approval":
-            raise ValueError(
-                f"Payer cannot be approved from status '{payer.approval_status}'"
-            )
+            raise ValueError(f"Payer cannot be approved from status '{payer.approval_status}'")
         if payer.submitted_by == actor_id:
-            raise ValueError("A payer configuration cannot be approved by the same user who submitted it")
+            raise ValueError(
+                "A payer configuration cannot be approved by the same user who submitted it"
+            )
         before = {"approval_status": payer.approval_status}
         payer.approval_status = "approved"
         payer.approved_by = actor_id
@@ -182,11 +182,11 @@ class PayerService:
     ) -> Payer:
         payer = self.get(payer_id)
         if payer.approval_status != "pending_approval":
-            raise ValueError(
-                f"Payer cannot be rejected from status '{payer.approval_status}'"
-            )
+            raise ValueError(f"Payer cannot be rejected from status '{payer.approval_status}'")
         if payer.submitted_by == actor_id:
-            raise ValueError("A payer configuration cannot be rejected by the same user who submitted it")
+            raise ValueError(
+                "A payer configuration cannot be rejected by the same user who submitted it"
+            )
         before = {"approval_status": payer.approval_status}
         payer.approval_status = "rejected"
         payer.rejected_by = actor_id
@@ -197,7 +197,10 @@ class PayerService:
             actor_id=actor_id,
             action=AuditAction.PAYER_REJECTED,
             before=before,
-            after={"approval_status": payer.approval_status, "rejection_reason": payer.rejection_reason},
+            after={
+                "approval_status": payer.approval_status,
+                "rejection_reason": payer.rejection_reason,
+            },
             reason=reason.strip(),
             correlation_id=correlation_id,
             ip_address=ip_address,

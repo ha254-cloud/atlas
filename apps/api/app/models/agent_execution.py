@@ -26,10 +26,14 @@ class AgentExecutionLog(Base, TimestampMixin):
     id: Mapped[int] = mapped_column(primary_key=True)
 
     organization_id: Mapped[int] = mapped_column(
-        ForeignKey("organizations.id"), nullable=False, index=True,
+        ForeignKey("organizations.id"),
+        nullable=False,
+        index=True,
     )
     claim_id: Mapped[int | None] = mapped_column(
-        ForeignKey("claims.id"), nullable=True, index=True,
+        ForeignKey("claims.id"),
+        nullable=True,
+        index=True,
     )
 
     # Groups every agent row produced by one orchestrator.run() call.

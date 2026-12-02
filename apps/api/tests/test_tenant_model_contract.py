@@ -25,9 +25,7 @@ PARENT_SCOPED_TABLES = {
 
 def test_every_table_has_an_explicit_tenant_classification():
     tables = Base.metadata.tables
-    direct_tenant_tables = {
-        name for name, table in tables.items() if "organization_id" in table.c
-    }
+    direct_tenant_tables = {name for name, table in tables.items() if "organization_id" in table.c}
 
     assert set(tables) == GLOBAL_TABLES | set(PARENT_SCOPED_TABLES) | direct_tenant_tables
 

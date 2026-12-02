@@ -130,9 +130,7 @@ def approve_policy(client, tenant, payer_id: int, source_id: int) -> dict:
     )
     assert submitted.status_code == 200
     as_user(tenant["approver"])
-    approved = client.post(
-        f"/api/v1/payers/{payer_id}/policy-sources/{source_id}/approve"
-    )
+    approved = client.post(f"/api/v1/payers/{payer_id}/policy-sources/{source_id}/approve")
     assert approved.status_code == 200
     as_user(tenant["submitter"])
     return approved.json()
@@ -152,13 +150,9 @@ def test_policy_source_defaults_to_governed_draft_and_stable_checksum(client, te
 def test_policy_source_requires_different_approver_and_approved_payer(client, tenant):
     payer = create_approved_payer(client, tenant)
     source = create_policy(client, payer["id"])
-    client.post(
-        f"/api/v1/payers/{payer['id']}/policy-sources/{source['id']}/submit-for-approval"
-    )
+    client.post(f"/api/v1/payers/{payer['id']}/policy-sources/{source['id']}/submit-for-approval")
 
-    same_user = client.post(
-        f"/api/v1/payers/{payer['id']}/policy-sources/{source['id']}/approve"
-    )
+    same_user = client.post(f"/api/v1/payers/{payer['id']}/policy-sources/{source['id']}/approve")
     assert same_user.status_code == 400
     assert "same user" in same_user.json()["detail"]
 
@@ -166,9 +160,7 @@ def test_policy_source_requires_different_approver_and_approved_payer(client, te
 def test_rejected_policy_can_be_resubmitted(client, tenant):
     payer = create_approved_payer(client, tenant)
     source = create_policy(client, payer["id"])
-    client.post(
-        f"/api/v1/payers/{payer['id']}/policy-sources/{source['id']}/submit-for-approval"
-    )
+    client.post(f"/api/v1/payers/{payer['id']}/policy-sources/{source['id']}/submit-for-approval")
     as_user(tenant["approver"])
     rejected = client.post(
         f"/api/v1/payers/{payer['id']}/policy-sources/{source['id']}/reject",

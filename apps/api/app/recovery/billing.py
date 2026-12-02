@@ -20,9 +20,7 @@ class RecoveryBillingService:
         )
         fees = sum(
             (
-                attribution.eligible_amount
-                * attribution.fee_percentage
-                / Decimal("100")
+                attribution.eligible_amount * attribution.fee_percentage / Decimal("100")
                 for _, attribution in rows
             ),
             Decimal(0),

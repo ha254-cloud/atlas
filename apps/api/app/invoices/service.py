@@ -44,9 +44,7 @@ class InvoiceService:
 
         rows = self.recoveries.attributable_uninvoiced(period_start, period_end)
         if not rows:
-            raise ValueError(
-                "No verified, eligible, uninvoiced recoveries exist for this period"
-            )
+            raise ValueError("No verified, eligible, uninvoiced recoveries exist for this period")
 
         currencies = {attribution.currency for _, attribution in rows}
         vat_percentages = {attribution.vat_percentage for _, attribution in rows}
@@ -58,26 +56,24 @@ class InvoiceService:
         if len(payment_terms) != 1:
             raise ValueError("Recoveries with different payment terms require separate invoices")
 
-        organization = self.db.query(Organization).filter(
-            Organization.id == self.organization_id
-        ).one()
+        organization = (
+            self.db.query(Organization).filter(Organization.id == self.organization_id).one()
+        )
         total_recovered = sum(
             (attribution.eligible_amount for _, attribution in rows),
             Decimal("0"),
         ).quantize(_MONEY, rounding=ROUND_HALF_UP)
         total_fee = sum(
             (
-                attribution.eligible_amount
-                * attribution.fee_percentage
-                / Decimal("100")
+                attribution.eligible_amount * attribution.fee_percentage / Decimal("100")
                 for _, attribution in rows
             ),
             Decimal("0"),
         ).quantize(_MONEY, rounding=ROUND_HALF_UP)
         vat_percentage = vat_percentages.pop()
-        vat_amount = (
-            total_fee * vat_percentage / Decimal("100")
-        ).quantize(_MONEY, rounding=ROUND_HALF_UP)
+        vat_amount = (total_fee * vat_percentage / Decimal("100")).quantize(
+            _MONEY, rounding=ROUND_HALF_UP
+        )
         payment_terms_days = payment_terms.pop()
 
         invoice = Invoice(
@@ -101,20 +97,20 @@ class InvoiceService:
         self.db.flush()
         for recovery, attribution in rows:
             fee_amount = (
-                attribution.eligible_amount
-                * attribution.fee_percentage
-                / Decimal("100")
+                attribution.eligible_amount * attribution.fee_percentage / Decimal("100")
             ).quantize(_MONEY, rounding=ROUND_HALF_UP)
-            invoice.lines.append(InvoiceLine(
-                recovery_id=recovery.id,
-                payment_id=recovery.payment_id,
-                claim_id=recovery.claim_id,
-                attribution_version_id=attribution.id,
-                payment_date=recovery.payment_date,
-                recovered_amount=attribution.eligible_amount,
-                fee_percentage=attribution.fee_percentage,
-                fee_amount=fee_amount,
-            ))
+            invoice.lines.append(
+                InvoiceLine(
+                    recovery_id=recovery.id,
+                    payment_id=recovery.payment_id,
+                    claim_id=recovery.claim_id,
+                    attribution_version_id=attribution.id,
+                    payment_date=recovery.payment_date,
+                    recovered_amount=attribution.eligible_amount,
+                    fee_percentage=attribution.fee_percentage,
+                    fee_amount=fee_amount,
+                )
+            )
         self.db.flush()
         pdf_path, _ = save_bytes(
             InvoicePDFService.render(invoice),
@@ -135,9 +131,9 @@ class InvoiceService:
         invoice.sent_at = datetime.utcnow()
         self.db.commit()
         self.db.refresh(invoice)
-        organization = self.db.query(Organization).filter(
-            Organization.id == self.organization_id
-        ).one()
+        organization = (
+            self.db.query(Organization).filter(Organization.id == self.organization_id).one()
+        )
         breakdown = "\n".join(
             f"Claim {line.claim_id}: recovered {line.recovered_amount}, "
             f"Atlas fee {line.fee_amount} ({line.fee_percentage}%)"
@@ -157,7 +153,8 @@ class InvoiceService:
             ),
             attachments=(
                 [(f"{invoice.invoice_number}.pdf", attachment, "application/pdf")]
-                if attachment else None
+                if attachment
+                else None
             ),
         )
         return invoice
@@ -204,9 +201,9 @@ class InvoiceService:
         fee_adjustment = (
             allocation.amount * invoice_line.fee_percentage / Decimal("100")
         ).quantize(_MONEY, rounding=ROUND_HALF_UP)
-        vat_adjustment = (
-            fee_adjustment * invoice.vat_percentage / Decimal("100")
-        ).quantize(_MONEY, rounding=ROUND_HALF_UP)
+        vat_adjustment = (fee_adjustment * invoice.vat_percentage / Decimal("100")).quantize(
+            _MONEY, rounding=ROUND_HALF_UP
+        )
         credit_note = InvoiceCreditNote(
             organization_id=self.organization_id,
             invoice_id=invoice.id,
@@ -240,32 +237,28 @@ class InvoiceService:
         invoice_line = recovery.invoice_line
         if invoice_line is None:
             return None
-        existing = self.repository.credit_note_for_attribution_resolution(
-            resolution.id
-        )
+        existing = self.repository.credit_note_for_attribution_resolution(resolution.id)
         if existing is not None:
             return existing
-        recovered_adjustment = (
-            previous_eligible_amount - resolution.eligible_amount
-        ).quantize(_MONEY, rounding=ROUND_HALF_UP)
+        recovered_adjustment = (previous_eligible_amount - resolution.eligible_amount).quantize(
+            _MONEY, rounding=ROUND_HALF_UP
+        )
         if recovered_adjustment <= 0:
             return None
         invoice = invoice_line.invoice
         fee_adjustment = (
             recovered_adjustment * invoice_line.fee_percentage / Decimal("100")
         ).quantize(_MONEY, rounding=ROUND_HALF_UP)
-        vat_adjustment = (
-            fee_adjustment * invoice.vat_percentage / Decimal("100")
-        ).quantize(_MONEY, rounding=ROUND_HALF_UP)
+        vat_adjustment = (fee_adjustment * invoice.vat_percentage / Decimal("100")).quantize(
+            _MONEY, rounding=ROUND_HALF_UP
+        )
         credit_note = InvoiceCreditNote(
             organization_id=self.organization_id,
             invoice_id=invoice.id,
             invoice_line_id=invoice_line.id,
             payment_allocation_id=None,
             attribution_resolution_id=resolution.id,
-            credit_note_number=(
-                f"ATL-CN-{self.organization_id}-ATTR-{resolution.id}"
-            ),
+            credit_note_number=(f"ATL-CN-{self.organization_id}-ATTR-{resolution.id}"),
             adjustment_type="attribution_dispute",
             recovered_adjustment_amount=recovered_adjustment,
             fee_adjustment_amount=fee_adjustment,
@@ -310,19 +303,17 @@ class InvoiceService:
             source_payment_amount += source_net
             expected_recovered += attribution.eligible_amount
             line_expected_fee = (
-                attribution.eligible_amount
-                * attribution.fee_percentage
-                / Decimal("100")
+                attribution.eligible_amount * attribution.fee_percentage / Decimal("100")
             ).quantize(_MONEY, rounding=ROUND_HALF_UP)
             expected_fee += line_expected_fee
             vat_percentages.add(attribution.vat_percentage)
             checks = {
-                "confirmed_vs_allocation": (
-                    attribution.confirmed_amount - source_net
-                ).quantize(_MONEY),
-                "line_recovered": (
-                    line.recovered_amount - attribution.eligible_amount
-                ).quantize(_MONEY),
+                "confirmed_vs_allocation": (attribution.confirmed_amount - source_net).quantize(
+                    _MONEY
+                ),
+                "line_recovered": (line.recovered_amount - attribution.eligible_amount).quantize(
+                    _MONEY
+                ),
                 "line_fee": (line.fee_amount - line_expected_fee).quantize(_MONEY),
             }
             for check, difference in checks.items():
@@ -367,9 +358,9 @@ class InvoiceService:
             )
             expected_vat = Decimal("0.00")
         else:
-            expected_vat = (
-                expected_fee * next(iter(vat_percentages)) / Decimal("100")
-            ).quantize(_MONEY, rounding=ROUND_HALF_UP)
+            expected_vat = (expected_fee * next(iter(vat_percentages)) / Decimal("100")).quantize(
+                _MONEY, rounding=ROUND_HALF_UP
+            )
 
         expected_credit = Decimal("0.00")
         actual_credit = Decimal("0.00")
@@ -378,14 +369,10 @@ class InvoiceService:
             actual_credit += credit.total_credit_amount
             expected_recovered_adjustment = self._credit_recovered_adjustment(credit)
             expected_credit_fee = (
-                expected_recovered_adjustment
-                * credit.invoice_line.fee_percentage
-                / Decimal("100")
+                expected_recovered_adjustment * credit.invoice_line.fee_percentage / Decimal("100")
             ).quantize(_MONEY, rounding=ROUND_HALF_UP)
             expected_credit_vat = (
-                expected_credit_fee
-                * credit.invoice.vat_percentage
-                / Decimal("100")
+                expected_credit_fee * credit.invoice.vat_percentage / Decimal("100")
             ).quantize(_MONEY, rounding=ROUND_HALF_UP)
             expected_total_credit = expected_credit_fee + expected_credit_vat
             expected_credit += expected_total_credit
@@ -394,9 +381,7 @@ class InvoiceService:
                     {
                         "type": "credit_note_total",
                         "credit_note_id": credit.id,
-                        "difference": str(
-                            credit.total_credit_amount - expected_total_credit
-                        ),
+                        "difference": str(credit.total_credit_amount - expected_total_credit),
                     }
                 )
             credit_details.append(
@@ -413,9 +398,9 @@ class InvoiceService:
         expected_net = (expected_total - expected_credit).quantize(_MONEY)
         actual_net = (invoice.total_amount - actual_credit).quantize(_MONEY)
         header_checks = {
-            "recovered_total": (
-                invoice.total_recovered_amount - expected_recovered
-            ).quantize(_MONEY),
+            "recovered_total": (invoice.total_recovered_amount - expected_recovered).quantize(
+                _MONEY
+            ),
             "fee_total": (invoice.total_fee_amount - expected_fee).quantize(_MONEY),
             "vat_total": (invoice.vat_amount - expected_vat).quantize(_MONEY),
             "invoice_total": (invoice.total_amount - expected_total).quantize(_MONEY),
@@ -423,9 +408,7 @@ class InvoiceService:
         }
         for check, difference in header_checks.items():
             if difference != 0:
-                discrepancies.append(
-                    {"type": check, "difference": str(difference)}
-                )
+                discrepancies.append({"type": check, "difference": str(difference)})
         discrepancy_amount = sum(
             (abs(value) for value in header_checks.values()),
             Decimal("0.00"),
@@ -450,9 +433,7 @@ class InvoiceService:
             details={
                 "lines": line_details,
                 "credit_notes": credit_details,
-                "header_checks": {
-                    key: str(value) for key, value in header_checks.items()
-                },
+                "header_checks": {key: str(value) for key, value in header_checks.items()},
                 "discrepancies": discrepancies,
             },
             run_by=run_by,
@@ -480,13 +461,15 @@ class InvoiceService:
         if resolution is None:
             return Decimal("0.00")
         disputed = resolution.dispute.attribution_version
-        previous = self.db.query(RecoveryAttributionVersion).filter(
-            RecoveryAttributionVersion.id == disputed.previous_version_id,
-            RecoveryAttributionVersion.organization_id == self.organization_id,
-        ).one()
-        return (previous.eligible_amount - resolution.eligible_amount).quantize(
-            _MONEY
+        previous = (
+            self.db.query(RecoveryAttributionVersion)
+            .filter(
+                RecoveryAttributionVersion.id == disputed.previous_version_id,
+                RecoveryAttributionVersion.organization_id == self.organization_id,
+            )
+            .one()
         )
+        return (previous.eligible_amount - resolution.eligible_amount).quantize(_MONEY)
 
     def pdf(self, invoice_id: int) -> tuple[str, bytes]:
         invoice = self.get(invoice_id)
