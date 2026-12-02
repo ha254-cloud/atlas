@@ -99,15 +99,16 @@ export function RegisterForm({ registrationEnabled = true }: RegisterFormProps) 
             >
               <AtlasMark className="h-10 w-10 text-primary" />
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">
-                Infrastructure maintenance
+                Access verification
               </p>
               <CardTitle className="font-editorial text-3xl">
                 {title} is temporarily paused
               </CardTitle>
               <CardDescription className="max-w-md leading-6">
-                We are not creating organization records while the hosting provider
-                recovers the existing database storage. Contact the onboarding team
-                and we will follow up without claiming that an activation email was sent.
+                We are keeping self-service organization creation paused while we
+                complete hosted email delivery, activation, and failure-path acceptance.
+                Contact the onboarding team and we will follow up without claiming that
+                an activation email was sent.
               </CardDescription>
               <Button asChild className="mt-3">
                 <a href="mailto:onboarding@atlashealth.ke?subject=Atlas%20access%20request">
