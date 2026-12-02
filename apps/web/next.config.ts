@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const isStaticExport = process.env.ATLAS_STATIC_EXPORT === "true";
+const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 const nextConfig: NextConfig = {
   turbopack: {
@@ -17,7 +18,7 @@ const nextConfig: NextConfig = {
           return [
             {
               source: "/api/:path*",
-              destination: `${process.env.NEXT_PUBLIC_API_URL}/api/:path*`,
+              destination: `${apiUrl}/api/:path*`,
             },
           ];
         },
