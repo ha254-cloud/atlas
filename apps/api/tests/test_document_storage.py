@@ -92,6 +92,10 @@ class FakeS3Client:
     def delete_object(self, Bucket: str, Key: str) -> None:
         self.objects.pop((Bucket, Key), None)
 
+    def head_bucket(self, Bucket: str) -> None:
+        if Bucket != "atlas-documents":
+            raise KeyError(Bucket)
+
 
 def test_s3_backend_returns_opaque_tenant_scoped_locator(tmp_path):
     client = FakeS3Client()
@@ -125,6 +129,36 @@ def test_s3_backend_uses_configured_encryption(monkeypatch, tmp_path):
         "ServerSideEncryption": "aws:kms",
         "SSEKMSKeyId": "test-kms-key",
     }
+
+
+@pytest.mark.parametrize(
+    "locator",
+    [
+        "s3://other-bucket/documents/active/7/evidence.pdf",
+        "s3://atlas-documents/private/config.json",
+        "s3://atlas-documents/documents/quarantine/7/evidence.pdf",
+    ],
+)
+def test_s3_backend_rejects_locator_outside_configured_active_prefix(locator):
+    backend = storage.S3Storage(
+        bucket="atlas-documents",
+        prefix="documents",
+        client=FakeS3Client(),
+    )
+
+    with pytest.raises((ValueError, storage.QuarantinedObjectUnavailable)):
+        backend.read(locator)
+
+
+def test_s3_configuration_requires_bucket():
+    values = storage.settings.model_dump()
+    values.update(
+        DOCUMENT_STORAGE_BACKEND="s3",
+        DOCUMENT_S3_BUCKET="",
+    )
+
+    with pytest.raises(ValidationError, match="DOCUMENT_S3_BUCKET"):
+        Settings(**values)
 
 
 @pytest.mark.parametrize(

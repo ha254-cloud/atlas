@@ -90,7 +90,7 @@ class Settings(BaseSettings):
     # Document storage — "local" keeps evidence on disk under
     # DOCUMENT_LOCAL_STORAGE_ROOT; "s3" routes through S3Storage using the
     # DOCUMENT_S3_* settings below.
-    DOCUMENT_STORAGE_BACKEND: str = "local"
+    DOCUMENT_STORAGE_BACKEND: Literal["local", "s3"] = "local"
     DOCUMENT_LOCAL_STORAGE_ROOT: str = "uploads/documents"
     DOCUMENT_S3_BUCKET: str = ""
     DOCUMENT_S3_PREFIX: str = "documents"
@@ -98,6 +98,9 @@ class Settings(BaseSettings):
     DOCUMENT_S3_ENDPOINT_URL: str = ""
     DOCUMENT_S3_SERVER_SIDE_ENCRYPTION: str = "AES256"
     DOCUMENT_S3_KMS_KEY_ID: str = ""
+
+    # Prometheus scrape token for /metrics. Empty disables the endpoint (404).
+    METRICS_BEARER_TOKEN: str = ""
 
     # ClamAV-compatible malware scanning (INSTREAM protocol) applied to every
     # uploaded document before it is stored. Failure-closed: scan failures or
@@ -134,9 +137,10 @@ class Settings(BaseSettings):
             raise ValueError("Set REDIS_URL or REDIS_HOST")
         if self.EMAIL_DELIVERY_PROVIDER == "postmark" and not self.POSTMARK_SERVER_TOKEN:
             raise ValueError(
-                "POSTMARK_SERVER_TOKEN is required when "
-                "EMAIL_DELIVERY_PROVIDER=postmark"
+                "POSTMARK_SERVER_TOKEN is required when " "EMAIL_DELIVERY_PROVIDER=postmark"
             )
+        if self.DOCUMENT_STORAGE_BACKEND == "s3" and not self.DOCUMENT_S3_BUCKET:
+            raise ValueError("DOCUMENT_S3_BUCKET is required when DOCUMENT_STORAGE_BACKEND=s3")
 
         if self.APP_ENV == "production":
             if self.SEED_DEMO_DATA:

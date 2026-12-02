@@ -38,15 +38,17 @@ def appeal_bundle(db):
     )
     db.add(organization)
     db.flush()
-    db.add(RecoveryFeeSchedule(
-        organization_id=organization.id,
-        fee_percentage=Decimal("5.00"),
-        vat_percentage=Decimal("0.00"),
-        currency="USD",
-        payment_terms_days=30,
-        effective_from=date(2020, 1, 1),
-        reason="Test recovery contract",
-    ))
+    db.add(
+        RecoveryFeeSchedule(
+            organization_id=organization.id,
+            fee_percentage=Decimal("5.00"),
+            vat_percentage=Decimal("0.00"),
+            currency="USD",
+            payment_terms_days=30,
+            effective_from=date(2020, 1, 1),
+            reason="Test recovery contract",
+        )
+    )
     patient = Patient(
         organization_id=organization.id,
         first_name="Jane",
@@ -138,7 +140,10 @@ def test_submission_is_idempotent_and_updates_appeal(db, appeal_bundle):
     assert first.external_tracking_id.startswith("ATLAS-")
     assert appeal.status == AppealStatus.SUBMITTED
     assert appeal.confirmation_number == first.external_tracking_id
-    statuses = [row.status for row in db.query(AppealSubmissionEvent).order_by(AppealSubmissionEvent.id).all()]
+    statuses = [
+        row.status
+        for row in db.query(AppealSubmissionEvent).order_by(AppealSubmissionEvent.id).all()
+    ]
     assert statuses == [AppealSubmissionStatus.SUBMITTING, AppealSubmissionStatus.SUBMITTED]
 
 
@@ -150,11 +155,13 @@ def test_paid_status_updates_claim_recovery_and_timeline(db, appeal_bundle):
 
     organization, claim, recovery_case, appeal = appeal_bundle
     service = PayerSubmissionService(db, organization.id)
-    submission = asyncio.run(service.submit(
-        appeal.id,
-        "sandbox",
-        connector_options={"initial_status": "Paid", "paid_amount": "18000.00"},
-    ))
+    submission = asyncio.run(
+        service.submit(
+            appeal.id,
+            "sandbox",
+            connector_options={"initial_status": "Paid", "paid_amount": "18000.00"},
+        )
+    )
     refreshed = asyncio.run(service.refresh(submission.id))
 
     assert refreshed.status == AppealSubmissionStatus.PAID
@@ -173,11 +180,13 @@ def test_paid_without_amount_requires_reconciliation(db, appeal_bundle):
 
     organization, claim, recovery_case, appeal = appeal_bundle
     service = PayerSubmissionService(db, organization.id)
-    submission = asyncio.run(service.submit(
-        appeal.id,
-        "sandbox",
-        connector_options={"initial_status": "Paid"},
-    ))
+    submission = asyncio.run(
+        service.submit(
+            appeal.id,
+            "sandbox",
+            connector_options={"initial_status": "Paid"},
+        )
+    )
     refreshed = asyncio.run(service.refresh(submission.id))
 
     assert refreshed.status == AppealSubmissionStatus.PAID

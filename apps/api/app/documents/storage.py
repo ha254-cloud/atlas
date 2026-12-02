@@ -98,14 +98,24 @@ class S3Storage:
         return f"s3://{self.bucket}/{key}"
 
     def read(self, locator: str) -> bytes:
-        bucket, key = _parse_s3_locator(locator)
-        if "/quarantine/" in f"/{key}":
-            raise QuarantinedObjectUnavailable("Quarantined documents cannot be read")
-        return self.client.get_object(Bucket=bucket, Key=key)["Body"].read()
+        key = self._active_key(locator)
+        return self.client.get_object(Bucket=self.bucket, Key=key)["Body"].read()
 
     def delete(self, locator: str) -> None:
+        key = self._active_key(locator)
+        self.client.delete_object(Bucket=self.bucket, Key=key)
+
+    def _active_key(self, locator: str) -> str:
         bucket, key = _parse_s3_locator(locator)
-        self.client.delete_object(Bucket=bucket, Key=key)
+        if bucket != self.bucket:
+            raise ValueError("Document locator bucket does not match configured storage")
+        active_prefix = f"{self.prefix}/active/" if self.prefix else "active/"
+        quarantine_prefix = f"{self.prefix}/quarantine/" if self.prefix else "quarantine/"
+        if key.startswith(quarantine_prefix):
+            raise QuarantinedObjectUnavailable("Quarantined documents cannot be read")
+        if not key.startswith(active_prefix):
+            raise ValueError("Document locator is outside the configured active storage prefix")
+        return key
 
 
 def _backend():
@@ -207,8 +217,7 @@ class BytesReader:
 
 def _backend_for_locator(locator: str):
     if locator.startswith("s3://"):
-        bucket, _key = _parse_s3_locator(locator)
-        return S3Storage(bucket, settings.DOCUMENT_S3_PREFIX)
+        return S3Storage(settings.DOCUMENT_S3_BUCKET, settings.DOCUMENT_S3_PREFIX)
     return LocalStorage(settings.DOCUMENT_LOCAL_STORAGE_ROOT)
 
 
@@ -240,6 +249,22 @@ def _scan_staged_file(path: Path) -> None:
         raise MalwareDetected(signature)
     if not response.endswith(" OK"):
         raise MalwareScannerUnavailable(f"Unexpected malware scanner response: {response}")
+
+
+class DocumentStorageUnavailable(RuntimeError):
+    pass
+
+
+def document_storage_ready() -> None:
+    """Fail readiness when the configured durable store cannot be reached."""
+    if settings.DOCUMENT_STORAGE_BACKEND.strip().lower() != "s3":
+        return
+    try:
+        S3Storage(settings.DOCUMENT_S3_BUCKET, settings.DOCUMENT_S3_PREFIX).client.head_bucket(
+            Bucket=settings.DOCUMENT_S3_BUCKET
+        )
+    except Exception as exc:
+        raise DocumentStorageUnavailable(f"Document storage unavailable: {exc}") from exc
 
 
 def malware_scanner_ready() -> None:

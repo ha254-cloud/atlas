@@ -59,6 +59,7 @@ DOCUMENT_S3_REGION=<provider-region>
 DOCUMENT_S3_ENDPOINT_URL=<optional-s3-compatible-endpoint>
 DOCUMENT_S3_SERVER_SIDE_ENCRYPTION=AES256
 DOCUMENT_S3_KMS_KEY_ID=<optional-kms-key-id>
+METRICS_BEARER_TOKEN=<random monitoring-only bearer token>
 DOCUMENT_MALWARE_SCAN_ENABLED=true
 DOCUMENT_MALWARE_SCAN_HOST=clamav
 DOCUMENT_MALWARE_SCAN_PORT=3310
@@ -248,6 +249,43 @@ rollback, keep the scanner and object store available, deploy the prior compatib
 and do not switch production to local storage. Existing `s3://` document locators remain
 readable through the Documents storage facade; quarantined locators must never be served.
 
+## Monitoring and Incident Response
+
+Atlas exposes Prometheus text metrics at `GET /metrics`. The route is absent (`404`) when
+`METRICS_BEARER_TOKEN` is empty and otherwise requires
+`Authorization: Bearer <METRICS_BEARER_TOKEN>`. Store the token in the deployment secrets
+manager, give it only to the monitoring workload, use HTTPS, and rotate it by updating the
+API and scraper together. Do not place it in a Prometheus configuration committed to the
+repository.
+
+Configure the scraper with one target per API replica. The in-process store is bounded
+and resets on process restart; Prometheus is responsible for aggregation, durable
+retention, dashboards, and alert delivery. Load the reference rules from
+`infrastructure/observability/atlas-alerts.yml`, and configure an external readiness probe
+for `/health/ready` because readiness is intentionally not exposed as a metric.
+
+Platform Operations owns first response. Security Operations joins incidents involving
+suspected cross-tenant access, credential exposure, audit gaps, or document integrity.
+Revenue Operations joins incidents that can delay payer submissions or payment posting.
+For a firing critical alert:
+
+1. Record the alert start time, deployment version, request correlation IDs, and affected
+   environment. Do not copy PHI or secrets into the incident record.
+2. Check `/health/ready`, API structured logs, worker health, PostgreSQL, Redis, object
+   storage, and the malware scanner.
+3. Stop new healthcare-data intake if tenant isolation, document integrity, or audit
+   completeness is uncertain. Do not delete or rewrite evidence.
+4. Roll back the API only when the previous version is compatible with the current
+   migration and stored document locators.
+5. Preserve alert, log, provider, and deployment evidence; notify the named incident
+   commander and required hospital contacts under the approved response policy.
+6. Resolve the alert only after recovery is verified and record the cause, actions,
+   timeline, owner, and follow-up controls.
+
+Before pilot acceptance, exercise the paging route for each reference alert and record
+delivery, acknowledgement, escalation, and resolution timestamps. Repository rules alone
+are not evidence that centralized monitoring or paging is operational.
+
 ## Backup and Disaster Recovery Gate
 
 Application audit and retention controls do not replace infrastructure recovery. Before
@@ -264,3 +302,27 @@ production healthcare data is accepted, the deployment owner must document and t
 The first design-partner pilot remains blocked until a measured restore rehearsal meets
 the approved RPO/RTO. Docker Compose volumes are development storage, not a backup or
 disaster-recovery strategy.
+
+Run the validator only after restoring the database into an isolated environment. Point
+the process at the matching restored/versioned document bucket through the
+`DOCUMENT_S3_*` environment variables; never point `--database-url` at production.
+
+```powershell
+Set-Location apps\api
+python -m scripts.validate_restore `
+  --database-url "postgresql+psycopg2://<restore-user>:<secret>@<isolated-host>/<restore-db>" `
+  --restore-seconds <measured-restore-duration> `
+  --rto-seconds <approved-rto> `
+  --backup-age-seconds <measured-backup-age-at-incident> `
+  --rpo-seconds <approved-rpo> `
+  --document-sample 500
+```
+
+The command is read-only. It returns `0` only when the restored database has exactly the
+repository Alembic head, tenant-owned rows have non-null existing organizations, the
+bounded document sample matches its SHA-256 checksums, and the measured RPO/RTO values
+meet their approved targets. It returns `1` for failed checks and `2` when validation
+cannot run. Save the JSON output with provider backup identifiers, restore start/end
+timestamps, operator, source environment, isolated target, object-store version, and
+approval record. The output contains document identifiers and failure classes, never
+document content.

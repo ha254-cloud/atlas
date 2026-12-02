@@ -1,18 +1,19 @@
 from datetime import datetime
 from enum import Enum
-from typing import Optional
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     DateTime,
-    Enum as SqlEnum,
     ForeignKey,
     Integer,
-    JSON,
     String,
     Text,
     UniqueConstraint,
     func,
+)
+from sqlalchemy import (
+    Enum as SqlEnum,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -63,22 +64,22 @@ class Integration(Base, TimestampMixin):
     )
 
     # Encrypted tokens — never plaintext
-    encrypted_access_token: Mapped[Optional[str]] = mapped_column(
+    encrypted_access_token: Mapped[str | None] = mapped_column(
         String(2048),
         nullable=True,
     )
 
-    encrypted_refresh_token: Mapped[Optional[str]] = mapped_column(
+    encrypted_refresh_token: Mapped[str | None] = mapped_column(
         String(2048),
         nullable=True,
     )
 
-    token_expires_at: Mapped[Optional[datetime]] = mapped_column(
+    token_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime,
         nullable=True,
     )
 
-    last_sync_at: Mapped[Optional[datetime]] = mapped_column(
+    last_sync_at: Mapped[datetime | None] = mapped_column(
         DateTime,
         nullable=True,
     )
@@ -87,7 +88,7 @@ class Integration(Base, TimestampMixin):
     # surfaced on the Integration Health Dashboard so admins see WHY a
     # connection is broken (e.g. "Authentication Expired") without digging
     # through logs.
-    last_error: Mapped[Optional[str]] = mapped_column(
+    last_error: Mapped[str | None] = mapped_column(
         Text,
         nullable=True,
     )
@@ -103,7 +104,7 @@ class Integration(Base, TimestampMixin):
     )
 
     # Arbitrary provider-specific settings (client_id, base_url, etc.)
-    settings: Mapped[Optional[dict]] = mapped_column(
+    settings: Mapped[dict | None] = mapped_column(
         JSON,
         nullable=True,
     )
@@ -128,7 +129,7 @@ class IntegrationCredentialVersion(Base):
     version: Mapped[int] = mapped_column(Integer, nullable=False)
     credential_kind: Mapped[str] = mapped_column(String(30), nullable=False)
     fingerprints: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False)
-    expires_at: Mapped[Optional[datetime]] = mapped_column(
+    expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
     )
@@ -187,9 +188,9 @@ class IntegrationMappingField(Base):
     )
     source_field: Mapped[str] = mapped_column(String(200), nullable=False)
     target_field: Mapped[str] = mapped_column(String(100), nullable=False)
-    transform: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
+    transform: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     required: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
-    default_value: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    default_value: Mapped[str | None] = mapped_column(String(500), nullable=True)
 
 
 class IntegrationSyncRun(Base):
@@ -202,7 +203,7 @@ class IntegrationSyncRun(Base):
     integration_id: Mapped[int] = mapped_column(
         ForeignKey("integrations.id"), nullable=False, index=True
     )
-    mapping_profile_id: Mapped[Optional[int]] = mapped_column(
+    mapping_profile_id: Mapped[int | None] = mapped_column(
         ForeignKey("integration_mapping_profiles.id"), nullable=True
     )
     trigger: Mapped[str] = mapped_column(String(20), nullable=False)
@@ -210,13 +211,13 @@ class IntegrationSyncRun(Base):
     records_received: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     records_imported: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     records_rejected: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
-    error_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
-    initiated_by: Mapped[Optional[int]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    error_summary: Mapped[str | None] = mapped_column(Text, nullable=True)
+    initiated_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     correlation_id: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     started_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
-    completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class IntegrationSyncError(Base):
@@ -226,8 +227,8 @@ class IntegrationSyncError(Base):
     sync_run_id: Mapped[int] = mapped_column(
         ForeignKey("integration_sync_runs.id"), nullable=False, index=True
     )
-    row_number: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
-    source_field: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    row_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    source_field: Mapped[str | None] = mapped_column(String(200), nullable=True)
     error_code: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
     message: Mapped[str] = mapped_column(String(500), nullable=False)
     created_at: Mapped[datetime] = mapped_column(

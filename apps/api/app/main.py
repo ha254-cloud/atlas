@@ -1,8 +1,9 @@
+import hmac
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from redis import Redis
 from redis.exceptions import RedisError
 from sqlalchemy import text
@@ -11,9 +12,15 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.router import api_router
 from app.core.config import settings
 from app.db.database import engine
-from app.documents.storage import MalwareScannerUnavailable, malware_scanner_ready
+from app.documents.storage import (
+    DocumentStorageUnavailable,
+    MalwareScannerUnavailable,
+    document_storage_ready,
+    malware_scanner_ready,
+)
 from app.events.handlers import register_all as register_event_handlers
 from app.middleware.rate_limit import RateLimitMiddleware
+from app.observability.metrics import metrics
 from app.observability.tracing import TracingMiddleware
 
 register_event_handlers()
@@ -55,6 +62,23 @@ def health():
     return {"status": "ok"}
 
 
+@app.get("/metrics", include_in_schema=False)
+def prometheus_metrics(authorization: str | None = Header(default=None)):
+    token = settings.METRICS_BEARER_TOKEN
+    if not token:
+        raise HTTPException(status_code=404)
+    scheme, separator, supplied = (authorization or "").partition(" ")
+    if not separator or scheme.lower() != "bearer" or not supplied or " " in supplied:
+        raise HTTPException(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+    if not hmac.compare_digest(supplied, token):
+        raise HTTPException(status_code=401, headers={"WWW-Authenticate": "Bearer"})
+    return PlainTextResponse(
+        metrics.render_prometheus(),
+        media_type="text/plain; version=0.0.4",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
 @app.get("/health/ready")
 def readiness():
     checks = {"database": "ok", "redis": "ok"}
@@ -71,6 +95,14 @@ def readiness():
     except RedisError:
         logger.exception("Redis readiness check failed")
         checks["redis"] = "error"
+
+    if settings.DOCUMENT_STORAGE_BACKEND.strip().lower() == "s3":
+        checks["document_storage"] = "ok"
+        try:
+            document_storage_ready()
+        except DocumentStorageUnavailable:
+            logger.exception("Document storage readiness check failed")
+            checks["document_storage"] = "error"
 
     if settings.DOCUMENT_MALWARE_SCAN_ENABLED:
         checks["malware_scanner"] = "ok"

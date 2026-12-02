@@ -14,11 +14,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
-from app.main import app
-from app.db.database import Base, get_db
-from app.core.dependencies import get_current_organization
-from app.security.dependencies import get_current_user
 from app import models as _models  # noqa: F401 — registers every model on Base.metadata
+from app.core.dependencies import get_current_organization
+from app.db.database import Base, get_db
+from app.main import app
+from app.security.dependencies import get_current_user
 
 
 @pytest.fixture()
@@ -130,17 +130,19 @@ def test_connector_claim_uses_canonical_patient_payer_and_workflow(db_session, s
     from app.imports.claim_import_service import ClaimImportService
     from app.models.claim_workflow import ClaimWorkflow
 
-    claim = ClaimImportService(db_session, seed["org"].id).import_canonical(CanonicalClaim(
-        claim_number="CLM-CONNECTOR-001",
-        patient_first_name="Amina",
-        patient_last_name="Wanjiku",
-        patient_mrn="MRN-CONNECTOR-001",
-        payer_code="AETNA",
-        billed_amount=Decimal("125000"),
-        paid_amount=Decimal("0"),
-        service_date=date(2026, 7, 15),
-        status="denied",
-    ))
+    claim = ClaimImportService(db_session, seed["org"].id).import_canonical(
+        CanonicalClaim(
+            claim_number="CLM-CONNECTOR-001",
+            patient_first_name="Amina",
+            patient_last_name="Wanjiku",
+            patient_mrn="MRN-CONNECTOR-001",
+            payer_code="AETNA",
+            billed_amount=Decimal("125000"),
+            paid_amount=Decimal("0"),
+            service_date=date(2026, 7, 15),
+            status="denied",
+        )
+    )
 
     assert claim.patient_id > 0
     assert claim.payer_id > 0
@@ -293,9 +295,7 @@ def test_typed_credentials_create_append_only_version_without_secret(client, db_
         )
         assert response.status_code == 201
 
-        versions = client.get(
-            f"/api/v1/integrations/{response.json()['id']}/credentials/versions"
-        )
+        versions = client.get(f"/api/v1/integrations/{response.json()['id']}/credentials/versions")
         assert versions.status_code == 200
         assert versions.json()[0]["version"] == 1
         assert versions.json()[0]["credential_kind"] == "oauth2"
@@ -409,9 +409,7 @@ def test_credential_versions_and_rotation_deny_cross_tenant_access(
     app.dependency_overrides[get_current_organization] = lambda: other_org.id
     app.dependency_overrides[get_current_user] = lambda: other_user
 
-    versions = client.get(
-        f"/api/v1/integrations/{created['id']}/credentials/versions"
-    )
+    versions = client.get(f"/api/v1/integrations/{created['id']}/credentials/versions")
     rotation = client.post(
         f"/api/v1/integrations/{created['id']}/credentials/rotate",
         json={

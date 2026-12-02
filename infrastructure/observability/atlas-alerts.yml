@@ -1,0 +1,32 @@
+groups:
+  - name: atlas-api
+    rules:
+      - alert: AtlasApiUnavailable
+        expr: up{job="atlas-api"} == 0
+        for: 5m
+        labels:
+          severity: critical
+          owner: platform-operations
+        annotations:
+          summary: Atlas API metrics target is unavailable
+          runbook: docs/deployment.md#monitoring-and-incident-response
+
+      - alert: AtlasApiServerErrors
+        expr: increase(atlas_http_status_500_total[5m]) + increase(atlas_http_status_503_total[5m]) > 5
+        for: 5m
+        labels:
+          severity: critical
+          owner: platform-operations
+        annotations:
+          summary: Atlas API is returning sustained server errors
+          runbook: docs/deployment.md#monitoring-and-incident-response
+
+      - alert: AtlasApiHighAverageLatency
+        expr: atlas_http_request_latency_ms_avg_ms > 2000
+        for: 10m
+        labels:
+          severity: warning
+          owner: platform-operations
+        annotations:
+          summary: Atlas API average request latency exceeds two seconds
+          runbook: docs/deployment.md#monitoring-and-incident-response
