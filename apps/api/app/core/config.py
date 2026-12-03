@@ -2,7 +2,7 @@ from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import EmailStr, TypeAdapter, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy.engine import URL, make_url
 
@@ -86,6 +86,7 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: str = ""
     SMTP_FROM_EMAIL: str = "no-reply@atlas.health"
     SMTP_USE_TLS: bool = True
+    REGISTRATION_TEST_EMAIL_ALLOWLIST: str = ""
 
     # Document storage — "local" keeps evidence on disk under
     # DOCUMENT_LOCAL_STORAGE_ROOT; "s3" routes through S3Storage using the
@@ -117,6 +118,19 @@ class Settings(BaseSettings):
     RECOVERY_HIGH_EXPECTED_AMOUNT: Decimal = Decimal("25000.00")
     RECOVERY_DEFAULT_COLLECTION_DAYS: int = 90
 
+    @field_validator("REGISTRATION_TEST_EMAIL_ALLOWLIST")
+    @classmethod
+    def _validate_registration_test_emails(cls, value: str) -> str:
+        if not value.strip():
+            return ""
+        if "*" in value:
+            raise ValueError("Registration test addresses must not contain wildcards")
+        validator = TypeAdapter(EmailStr)
+        return ",".join(
+            str(validator.validate_python(email.strip())).casefold()
+            for email in value.split(",")
+        )
+
     @model_validator(mode="after")
     def _enforce_production_document_security(self) -> "Settings":
         """Fail closed: production must not run with throwaway document
@@ -135,6 +149,8 @@ class Settings(BaseSettings):
                 )
         if not self.REDIS_URL and not self.REDIS_HOST:
             raise ValueError("Set REDIS_URL or REDIS_HOST")
+        if self.REGISTRATION_TEST_EMAIL_ALLOWLIST and self.APP_ENV != "staging":
+            raise ValueError("REGISTRATION_TEST_EMAIL_ALLOWLIST is only permitted in staging")
         if self.EMAIL_DELIVERY_PROVIDER == "postmark" and not self.POSTMARK_SERVER_TOKEN:
             raise ValueError(
                 "POSTMARK_SERVER_TOKEN is required when EMAIL_DELIVERY_PROVIDER=postmark"

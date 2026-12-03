@@ -89,6 +89,45 @@ administrator, and shows an explicit delivery-unavailable message. Do not
 advertise self-service access until the verified sender domain and delivery
 path have passed an external inbox test.
 
+#### Temporary allowlisted staging registration
+
+While provider approval is pending, an operator may explicitly set
+`REGISTRATION_TEST_EMAIL_ALLOWLIST` to a comma-separated list of exact tester
+addresses with `APP_ENV=staging`. The default is empty (disabled). Configuration
+rejects invalid addresses, wildcards, and a nonempty allowlist in every environment
+other than staging. Never put real patient or financial data in these test workspaces.
+Do not commit operator address lists or credentials.
+
+Only allowlisted new registrations defer the verification email. Other addresses
+still require delivery and roll back on failure. Accounts remain
+`email_verified=false` and organizations remain `pending_verification`; the existing
+password/session sign-in behavior permits testing without claiming email ownership.
+No elevated platform access is granted. Registration audits record the deferral
+reason and state with request correlation, and a warning logs entity IDs, not
+addresses or tokens. Password resets and invitations retain their existing delivery
+behavior and are not unblocked by this exception.
+
+The registration response adds `verification_email_sent` (normally `true`).
+Deploy the updated frontend before enabling the allowlist so a deferred signup says
+"Test account created", not "Verification email sent". The updated frontend accepts
+older responses that omit this field. Existing clients ignoring it must not be used
+for this testing mode.
+
+Save configuration and redeploy the API; no database migration is needed. Verify
+the allowlisted registration, password sign-in, ordinary-user platform-access
+denial, and continued delivery failure for non-allowlisted registrations using
+synthetic fixtures before hosted acceptance. Do not send live registration requests
+on behalf of testers without their approval.
+
+Rollback: clear the allowlist and redeploy before reverting the web/API release.
+This restores delivery-required registration for all new accounts; it does not
+revoke existing tester accounts or sessions. Deactivate test users and revoke their
+sessions through approved administration before production, or complete real email
+verification. Existing verification tokens expire after 24 hours; this exception
+does not add a resend flow or expose verification tokens. Engineering/Operations
+own removing the temporary configuration once external delivery is accepted; review
+by 2026-12-10 and before any real-data pilot. See ADR 0005's staging exception.
+
 ### Web (`apps/web/.env.local`)
 
 ```

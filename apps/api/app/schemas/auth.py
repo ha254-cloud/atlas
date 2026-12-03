@@ -34,6 +34,7 @@ class RegisterResponse(BaseModel):
     organization_id: int
     user_id: int
     message: str
+    verification_email_sent: bool = True
 
 
 class VerifyEmailRequest(BaseModel):

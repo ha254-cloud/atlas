@@ -33,6 +33,7 @@ export interface RegisterResponse {
   organization_id: number;
   user_id: number;
   message: string;
+  verification_email_sent?: boolean;
 }
 
 export interface VerifyEmailRequest {

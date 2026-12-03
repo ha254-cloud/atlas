@@ -32,6 +32,7 @@ def disable_smtp_delivery(monkeypatch):
         return "<test-verification@atlas.local>"
 
     monkeypatch.setattr(settings, "SMTP_HOST", "")
+    monkeypatch.setattr(settings, "REGISTRATION_TEST_EMAIL_ALLOWLIST", "")
     monkeypatch.setattr(
         EmailService,
         "send_verification_email",
@@ -70,6 +71,116 @@ def client(db_session):
 STRONG_PASSWORD = "StrongPassword123!"
 
 
+@pytest.mark.parametrize(
+    ("environment", "allowlist", "email", "deferred"),
+    [
+        ("staging", "tester@example.com", "tester@example.com", True),
+        ("staging", "tester@example.com", "TESTER@example.com", True),
+        ("staging", "tester@example.com", "other@example.com", False),
+        ("staging", "tester@example.com", "tester+other@example.com", False),
+        ("staging", "", "tester@example.com", False),
+        ("production", "tester@example.com", "tester@example.com", False),
+    ],
+)
+def test_registration_email_deferral_is_restricted_and_audited(
+    client, db_session, monkeypatch, caplog, environment, allowlist, email, deferred
+):
+    from unittest.mock import Mock
+
+    from app.core.config import settings
+    from app.models.audit_log import AuditLog
+    from app.models.organization import Organization
+    from app.models.user import User
+    from app.services.email_service import EmailDeliveryError, EmailService
+
+    monkeypatch.setattr(settings, "APP_ENV", environment)
+    monkeypatch.setattr(settings, "REGISTRATION_TEST_EMAIL_ALLOWLIST", allowlist)
+    delivery = Mock(side_effect=EmailDeliveryError("Provider approval pending"))
+    monkeypatch.setattr(EmailService, "send_verification_email", delivery)
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "organization_name": "Synthetic Test Hospital",
+            "first_name": "Test",
+            "last_name": "Admin",
+            "email": email,
+            "password": STRONG_PASSWORD,
+        },
+    )
+    if not deferred:
+        assert response.status_code == 503
+        assert db_session.query(User).count() == 0
+        assert db_session.query(Organization).count() == 0
+        assert db_session.query(AuditLog).count() == 0
+        delivery.assert_called_once()
+        return
+
+    assert response.status_code == 200, response.text
+    assert response.json()["verification_email_sent"] is False
+    assert "deferred" in response.json()["message"]
+    delivery.assert_not_called()
+    user = db_session.query(User).one()
+    organization = db_session.query(Organization).one()
+    assert user.email_verified is False
+    assert user.is_superuser is False
+    assert organization.status == "pending_verification"
+    audit = db_session.query(AuditLog).filter(AuditLog.action == "user.register").one()
+    assert audit.organization_id == organization.id
+    assert audit.user_id == user.id
+    assert audit.correlation_id == response.headers["X-Request-ID"]
+    assert audit.reason == "Verification email deferred for an allowlisted staging tester"
+    assert audit.after_state["verification_email_deferred"] is True
+    assert "Registration verification email deferred" in caplog.text
+    assert email not in caplog.text
+    login = client.post(
+        "/api/v1/auth/login", json={"email": user.email, "password": STRONG_PASSWORD}
+    )
+    assert login.status_code == 200, login.text
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    assert client.get("/api/v1/auth/me", headers=headers).status_code == 200
+    assert client.get("/api/v1/platform-admin/summary", headers=headers).status_code == 403
+    duplicate = client.post(
+        "/api/v1/auth/register",
+        json={
+            "organization_name": "Duplicate Test Hospital",
+            "first_name": "Test",
+            "last_name": "Admin",
+            "email": user.email,
+            "password": STRONG_PASSWORD,
+        },
+    )
+    assert duplicate.status_code == 400
+    assert db_session.query(Organization).count() == 1
+
+
+@pytest.mark.parametrize(
+    ("environment", "allowlist", "valid"),
+    [
+        ("staging", " Tester@example.com , second@example.com ", True),
+        ("production", "tester@example.com", False),
+        ("development", "tester@example.com", False),
+        ("staging", "*@example.com", False),
+        ("staging", "tester@example.com,", False),
+    ],
+)
+def test_registration_test_allowlist_configuration(environment, allowlist, valid):
+    from pydantic import ValidationError
+
+    from app.core.config import Settings, settings
+
+    values = settings.model_dump()
+    values.update(APP_ENV=environment, REGISTRATION_TEST_EMAIL_ALLOWLIST=allowlist)
+    if not valid:
+        with pytest.raises(
+            ValidationError,
+            match="only permitted in staging" if environment != "staging" else None,
+        ):
+            Settings(**values)
+        return
+    configured = Settings(**values)
+    assert configured.REGISTRATION_TEST_EMAIL_ALLOWLIST == "tester@example.com,second@example.com"
+
+
 def test_register_creates_pending_organization_and_admin(client, db_session):
     from app.models.email_verification_token import EmailVerificationToken
     from app.models.organization import Organization, OrganizationSettingsVersion
@@ -91,6 +202,7 @@ def test_register_creates_pending_organization_and_admin(client, db_session):
     assert response.status_code == 200, response.text
     body = response.json()
     assert body["message"] == "Verification email sent"
+    assert body["verification_email_sent"] is True
 
     org = db_session.query(Organization).filter(Organization.id == body["organization_id"]).first()
     assert org is not None

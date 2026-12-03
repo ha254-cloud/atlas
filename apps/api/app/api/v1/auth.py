@@ -36,7 +36,8 @@ def register(
     db: Session = Depends(get_db),
 ):
     """Organization-first signup: creates a new Organization + its admin User
-    in one transaction, then emails a verification link."""
+    in one transaction, then emails a verification link unless explicitly deferred
+    for an allowlisted staging tester."""
     try:
         return AuthService(db).register(payload)
     except EmailDeliveryError:

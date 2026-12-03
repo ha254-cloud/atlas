@@ -133,6 +133,32 @@ test("registration validates input and explains successful activation", async ({
   });
 });
 
+test("approved staging registration explains deferred email and allows sign-in navigation", async ({ page }) => {
+  await page.route("**/api/v1/auth/register", async (route) => {
+    await route.fulfill({
+      status: 200,
+      json: {
+        organization_id: 41,
+        user_id: 82,
+        message: "Test account created; verification email deferred. You can sign in for testing.",
+        verification_email_sent: false,
+      },
+    });
+  });
+
+  await page.goto("/register");
+  await fillRegistration(page);
+  await page.getByRole("button", { name: "Request access" }).click();
+
+  await expect(page.getByRole("heading", { name: "Test account created" })).toBeVisible();
+  await expect(page.getByText(/No verification email was sent/)).toBeVisible();
+  await expect(page.getByText(/your email remains unverified/)).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Verification email sent" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Continue to sign in" }).click();
+  await expect(page).toHaveURL(/\/login\/?$/);
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+});
+
 test("registration exposes email delivery failures without creating success UI", async ({ page }) => {
   await page.route("**/api/v1/auth/register", async (route) => {
     await route.fulfill({

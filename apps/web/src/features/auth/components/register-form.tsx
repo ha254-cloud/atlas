@@ -47,6 +47,7 @@ export function RegisterForm({ registrationEnabled = true }: RegisterFormProps) 
   const searchParams = useSearchParams();
   const [serverError, setServerError] = useState<string | null>(null);
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
+  const [verificationEmailSent, setVerificationEmailSent] = useState(true);
   const intent = searchParams.get("intent");
   const isRecoveryPractice = intent === "recovery-practice";
   const title = isRecoveryPractice ? "Build your recovery practice" : "Request Atlas access";
@@ -67,7 +68,8 @@ export function RegisterForm({ registrationEnabled = true }: RegisterFormProps) 
   async function onSubmit(values: RegisterFormValues) {
     setServerError(null);
     try {
-      await authService.register(values);
+      const result = await authService.register(values);
+      setVerificationEmailSent(result.verification_email_sent !== false);
       setSubmittedEmail(values.email);
     } catch (error) {
       setServerError(
@@ -129,11 +131,23 @@ export function RegisterForm({ registrationEnabled = true }: RegisterFormProps) 
               className="flex flex-col items-center gap-3 px-6 py-12 text-center"
             >
               <CheckCircle2 className="h-10 w-10 text-primary" />
-              <CardTitle>Verification email sent</CardTitle>
+              <CardTitle>
+                {verificationEmailSent ? "Verification email sent" : "Test account created"}
+              </CardTitle>
               <CardDescription className="max-w-md leading-6">
-                Your organization has been created in a pending state. Open the
-                verification link sent to <strong>{submittedEmail}</strong> to
-                activate the workspace, then sign in.
+                {verificationEmailSent ? (
+                  <>
+                    Your organization has been created in a pending state. Open the
+                    verification link sent to <strong>{submittedEmail}</strong> to
+                    activate the workspace, then sign in.
+                  </>
+                ) : (
+                  <>
+                    Your approved staging account for <strong>{submittedEmail}</strong> is
+                    ready to sign in for testing. No verification email was sent;
+                    your email remains unverified. Use synthetic data only.
+                  </>
+                )}
               </CardDescription>
               <Button asChild className="mt-3">
                 <Link href="/login">Continue to sign in</Link>

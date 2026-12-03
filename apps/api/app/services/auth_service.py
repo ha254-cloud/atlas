@@ -96,8 +96,8 @@ class AuthService:
     def register(self, data) -> dict:
         """Organization-first registration: creates the Organization and its
         first (admin) User in one transaction, then sends a verification
-        email. The new organization starts as 'pending_verification' and is
-        activated once the admin confirms their email."""
+        email unless explicitly deferred for an allowlisted staging tester.
+        The organization stays pending until the admin confirms their email."""
 
         if self.repository.get_by_email(data.email) is not None:
             raise ValueError("Email already in use")
@@ -153,24 +153,52 @@ class AuthService:
             )
         )
 
+        defer_email = (
+            settings.APP_ENV == "staging"
+            and data.email.casefold() in settings.REGISTRATION_TEST_EMAIL_ALLOWLIST.split(",")
+        )
         AuditService(self.db).log(
             organization_id=organization.id,
             user_id=user.id,
             action=AuditAction.USER_REGISTER,
             entity="organization",
             entity_id=organization.id,
+            reason=(
+                "Verification email deferred for an allowlisted staging tester"
+                if defer_email
+                else None
+            ),
+            after_state={
+                "status": organization.status,
+                "email_verified": user.email_verified,
+                "verification_email_deferred": defer_email,
+            },
         )
 
-        self.email_service.send_verification_email(user.email, token)
+        if not defer_email:
+            self.email_service.send_verification_email(user.email, token)
 
         self.db.commit()
         self.db.refresh(organization)
         self.db.refresh(user)
 
+        if defer_email:
+            logger.warning(
+                "Registration verification email deferred for staging tester "
+                "organization_id=%s user_id=%s",
+                organization.id,
+                user.id,
+            )
+
         return {
             "organization_id": organization.id,
             "user_id": user.id,
-            "message": "Verification email sent",
+            "message": (
+                "Test account created; verification email deferred. You can sign in for testing."
+                if defer_email
+                else "Verification email sent"
+            ),
+            "verification_email_sent": not defer_email,
         }
 
     def verify_email(self, token: str) -> None:

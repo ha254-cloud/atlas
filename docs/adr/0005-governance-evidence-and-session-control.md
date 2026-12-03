@@ -60,3 +60,29 @@ Automatic retention enforcement is deferred because legal hold and verified arch
 restore do not exist. Security/Privacy and Operations own removal of this debt before
 production healthcare data onboarding. Review at the M1 pilot security gate and no
 later than 2026-11-03.
+
+### Temporary staging registration exception (2026-12-03)
+
+- Owners: Engineering and Operations; requested by the deployment owner for
+  synthetic system testing while external mail-provider approval is pending.
+- Decision: an empty-by-default exact-address configuration allowlist may defer
+  registration email only in `APP_ENV=staging`. It must fail configuration validation
+  elsewhere. Public registration delivery requirements, password policy, roles,
+  tenant boundaries, and session controls are unchanged.
+- Evidence: the registration audit includes the self-registering actor, organization,
+  timestamp, pending/unverified after-state, deferral reason, and request correlation.
+  Logs include entity IDs without credentials, addresses, or verification tokens.
+- Risk: no mailbox ownership is established. Allowlisting is an operator authorization
+  for synthetic testing, not identity verification. Accounts stay unverified and
+  organizations stay pending; the existing sign-in policy is not broadened.
+- Mitigation: no real healthcare or financial data; truthful frontend/API response;
+  no automatic elevation or provider fallback. An alternative blanket bypass was
+  rejected because it would silently admit unintended users.
+- Removal: Engineering/Operations clear the allowlist and redeploy after external
+  email acceptance, then verify or retire test accounts and revoke sessions before
+  real-data onboarding. Disabling the exception does not revoke existing sessions.
+- Review date: 2026-12-10, or before the M1 real-data pilot, whichever comes first.
+- Migration: none. Rollback and additive response compatibility are documented in
+  the deployment runbook. Focused API/configuration tests and responsive registration
+  tests cover allowlist boundaries, audit evidence, normal fail-closed behavior,
+  sign-in, and truthful deferred-delivery UX.
