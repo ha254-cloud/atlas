@@ -33,7 +33,7 @@ from app.patients.service import PatientService
 from app.repositories.claim_analysis import ClaimAnalysisRepository
 from app.security.dependencies import require_permission
 from app.security.permissions import Permission
-from app.workers.tasks import generate_appeal_task
+from app.workers.tasks import analyze_claim_task, generate_appeal_task
 
 router = APIRouter(prefix="/claims", tags=["claims"])
 
@@ -240,6 +240,30 @@ def get_claim_analysis(
         "summary": analysis.ai_summary,
         "required_documents": analysis.required_documents or [],
     }
+
+
+@router.post("/{claim_id}/analyze", status_code=202)
+def queue_claim_analysis(
+    claim_id: int,
+    db: Session = Depends(get_db),
+    organization_id: int = Depends(get_current_organization),
+    current_user: User = Depends(require_permission(Permission.EDIT_CLAIMS)),
+):
+    """Queue (or re-queue) AI analysis for an existing claim.
+
+    Claims created outside the normal event flow (e.g. imports or seeded
+    data) never get an analysis task dispatched; this endpoint lets an
+    operator start one on demand.
+    """
+    claim = _service(db, organization_id, current_user).get_claim(claim_id)
+    if not claim:
+        raise HTTPException(status_code=404, detail="Claim not found")
+
+    try:
+        analyze_claim_task.delay(claim_id, organization_id)
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail="Analysis queue unavailable") from exc
+    return {"status": "queued"}
 
 
 @router.get("/{claim_id}/appeals", response_model=list[AppealRead])

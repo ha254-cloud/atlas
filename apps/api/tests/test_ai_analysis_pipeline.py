@@ -462,3 +462,41 @@ def test_csv_upload_runs_analysis_pipeline(monkeypatch, client, session_factory,
         uploaded_file = Path(response.json().get("filename", ""))
         if uploaded_file.is_file():
             uploaded_file.unlink()
+
+
+class TestQueueClaimAnalysisEndpoint:
+    """POST /claims/{id}/analyze - on-demand (re)analysis for claims that
+    never had a task dispatched (imports, seeded data, failed runs)."""
+
+    def test_queues_analysis_task_for_existing_claim(self, client, seed, monkeypatch):
+        calls = []
+        monkeypatch.setattr(
+            "app.claims.router.analyze_claim_task.delay",
+            lambda claim_id, organization_id: calls.append((claim_id, organization_id)),
+        )
+
+        response = client.post(f"/api/v1/claims/{seed['claim'].id}/analyze")
+
+        assert response.status_code == 202
+        assert response.json() == {"status": "queued"}
+        assert calls == [(seed["claim"].id, seed["organization"].id)]
+
+    def test_returns_404_for_unknown_claim(self, client, monkeypatch):
+        monkeypatch.setattr(
+            "app.claims.router.analyze_claim_task.delay",
+            lambda *a, **kw: pytest.fail("must not dispatch for unknown claims"),
+        )
+
+        response = client.post("/api/v1/claims/999999/analyze")
+
+        assert response.status_code == 404
+
+    def test_returns_503_when_queue_unavailable(self, client, seed, monkeypatch):
+        def _boom(*_a, **_kw):
+            raise RuntimeError("broker down")
+
+        monkeypatch.setattr("app.claims.router.analyze_claim_task.delay", _boom)
+
+        response = client.post(f"/api/v1/claims/{seed['claim'].id}/analyze")
+
+        assert response.status_code == 503
