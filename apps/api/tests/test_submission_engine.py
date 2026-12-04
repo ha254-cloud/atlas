@@ -343,3 +343,39 @@ def test_submission_recovery_and_invoice_api(client, db, approved_appeal):
     assert invoice.json()["total_recovered_amount"] == 7500.0
     assert invoice.json()["total_fee_amount"] == 375.0
     assert invoice.json()["lines"][0]["claim_id"] == appeal.claim_id
+
+
+def test_payer_email_submission_routes_to_email_connector(db, approved_appeal):
+    from app.integrations.email_submission import EmailSubmissionConnector
+    from app.integrations.registry import submission_registry
+    from app.submissions.service import SubmissionService
+
+    organization, _, claim, _ = approved_appeal
+    payer = claim.payer
+    payer.submission_method = "email"
+    payer.supports_email = True
+    payer.submission_email = "appeals@payer.test"
+    db.commit()
+
+    service = SubmissionService(db, organization.id)
+    connector_name, integration, config = service._resolve_connector(None, None, payer=payer)
+
+    assert connector_name == "email"
+    assert integration is None
+    assert config["recipient_email"] == "appeals@payer.test"
+    assert config["payer_name"] == payer.name
+    # Importing the submissions service must register the connector so the
+    # resolved name is actually constructible at runtime.
+    transport = submission_registry.get(connector_name, **config)
+    assert isinstance(transport, EmailSubmissionConnector)
+
+
+def test_explicit_email_connector_requires_payer_submission_email(db, approved_appeal):
+    from app.submissions.service import SubmissionService
+
+    organization, _, claim, _ = approved_appeal
+    assert claim.payer.submission_email is None
+
+    service = SubmissionService(db, organization.id)
+    with pytest.raises(ValueError, match="submission email"):
+        service._resolve_connector("email", None, payer=claim.payer)

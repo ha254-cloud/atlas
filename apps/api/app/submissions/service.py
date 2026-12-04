@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
+import app.integrations.email_submission  # noqa: F401 - registers the email submission connector
 import app.integrations.mock  # noqa: F401 - registers built-in submission connectors
 from app.appeals.service import AppealService
 from app.claims.timeline import ClaimTimeline
@@ -282,6 +283,13 @@ class SubmissionService:
                     payer.integration_id,
                     self.organization_id,
                 )
+        elif (
+            connector is None
+            and payer is not None
+            and payer.submission_method == "email"
+            and payer.submission_email
+        ):
+            return "email", None, self._email_connector_config(payer)
         elif connector is None:
             integration = (
                 self.db.query(Integration)
@@ -313,9 +321,22 @@ class SubmissionService:
             return connector_name, integration, config
 
         connector_name = (connector or "mock").lower()
+        if connector_name == "email":
+            if payer is None or not payer.submission_email:
+                raise ValueError(
+                    "Email submission requires the payer's registered submission email"
+                )
+            return connector_name, None, self._email_connector_config(payer)
         if connector_name not in {"mock", "sandbox"}:
             raise ValueError("integration_id is required for non-mock connectors")
         return connector_name, None, {"organization_id": self.organization_id}
+
+    def _email_connector_config(self, payer) -> dict:
+        return {
+            "recipient_email": payer.submission_email,
+            "payer_name": payer.name,
+            "organization_id": self.organization_id,
+        }
 
     def _record(
         self,
